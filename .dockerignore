@@ -1,0 +1,14 @@
+.git
+details
+out
+data/generated
+models
+.venv
+__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.hypothesis
+tests
+docs
+benchmarks

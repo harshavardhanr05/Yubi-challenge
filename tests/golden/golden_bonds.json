@@ -1,0 +1,185 @@
+[
+  {
+    "name": "bullet_semi_30360",
+    "spec": {
+      "issue": "2020-01-15",
+      "maturity": "2030-01-15",
+      "coupon": 0.08,
+      "freq": 2,
+      "dc": "30_360"
+    },
+    "settle": "2025-04-10",
+    "y": 0.075,
+    "accrued": 1.8888888888888888,
+    "dirty": 103.84283881189954,
+    "clean": 101.95394992301065,
+    "hand_calc": "AI = 4 * 85/180; w = 95/180; P = sum 4/1.0375^(k+w) + 100/1.0375^(9+w)"
+  },
+  {
+    "name": "bullet_annual_icma",
+    "spec": {
+      "issue": "2021-06-30",
+      "maturity": "2031-06-30",
+      "coupon": 0.0725,
+      "freq": 1,
+      "dc": "ACTACT_ICMA"
+    },
+    "settle": "2025-11-17",
+    "y": 0.07,
+    "accrued": 2.780821917808219,
+    "dirty": 103.8520569357645,
+    "clean": 101.07123501795627,
+    "hand_calc": "AI = 7.25 * 140/365; w = 225/365; annual street discounting"
+  },
+  {
+    "name": "zero_5y",
+    "spec": {
+      "issue": "2024-03-01",
+      "maturity": "2029-03-01",
+      "coupon": 0.0,
+      "freq": 0,
+      "dc": "ACT365F"
+    },
+    "settle": "2025-03-03",
+    "y": 0.078,
+    "accrued": 0.0,
+    "dirty": 74.06522100318527,
+    "clean": 74.06522100318527,
+    "macaulay": 3.9972602739726026,
+    "hand_calc": "T = 1459/365; P = 100/1.078^T; D_mac = T"
+  },
+  {
+    "name": "eom_quarterly_icma",
+    "spec": {
+      "issue": "2025-01-31",
+      "maturity": "2030-01-31",
+      "coupon": 0.08,
+      "freq": 4,
+      "dc": "ACTACT_ICMA"
+    },
+    "settle": "2025-06-15",
+    "y": 0.08,
+    "accrued": 1.0,
+    "dirty": 100.99504938362077,
+    "clean": 99.99504938362077,
+    "schedule_head": [
+      "2025-01-31",
+      "2025-04-30",
+      "2025-07-31",
+      "2025-10-31",
+      "2026-01-31"
+    ],
+    "hand_calc": "EOM dates 30 Apr, 31 Jul, 31 Oct; AI = 2 * 46/92 = 1; w = 0.5"
+  },
+  {
+    "name": "leap_isda",
+    "spec": {
+      "issue": "2023-12-15",
+      "maturity": "2028-12-15",
+      "coupon": 0.09,
+      "freq": 2,
+      "dc": "ACTACT_ISDA"
+    },
+    "settle": "2024-03-15",
+    "y": 0.085,
+    "accrued": 2.238850213339322,
+    "dirty": 104.13607792125975,
+    "clean": 101.89722770792044,
+    "first_coupon": 4.501145295306535,
+    "hand_calc": "AI = 9*(17/365 + 74/366); coupon = 9*(17/365 + 166/366)"
+  },
+  {
+    "name": "short_first_coupon",
+    "spec": {
+      "issue": "2025-06-01",
+      "maturity": "2028-03-15",
+      "coupon": 0.08,
+      "freq": 2,
+      "dc": "ACTACT_ICMA"
+    },
+    "settle": "2025-07-01",
+    "y": 0.08,
+    "accrued": 0.6521739130434783,
+    "dirty": 100.66038368336253,
+    "clean": 100.00820977031904,
+    "first_coupon": 2.3043478260869565,
+    "hand_calc": "first = 4 * 106/184; AI = 4 * 30/184; w = 76/184"
+  },
+  {
+    "name": "amortising_3",
+    "spec": {
+      "issue": "2024-03-15",
+      "maturity": "2027-03-15",
+      "coupon": 0.09,
+      "freq": 1,
+      "dc": "ACTACT_ICMA",
+      "amortization": [
+        [
+          "2025-03-15",
+          0.3333
+        ],
+        [
+          "2026-03-15",
+          0.3333
+        ],
+        [
+          "2027-03-15",
+          0.3334
+        ]
+      ]
+    },
+    "settle": "2024-09-15",
+    "y": 0.09,
+    "accrued": 4.536986301369863,
+    "dirty": 104.44004649604544,
+    "clean": 99.90306019467558,
+    "hand_calc": "coupons on outstanding 100, 66.67, 33.34; AI = 9 * 184/365; w = 181/365"
+  },
+  {
+    "name": "settle_on_coupon",
+    "spec": {
+      "issue": "2020-01-15",
+      "maturity": "2030-01-15",
+      "coupon": 0.08,
+      "freq": 2,
+      "dc": "30_360"
+    },
+    "settle": "2025-07-15",
+    "y": 0.08,
+    "accrued": 0.0,
+    "dirty": 100.0,
+    "clean": 100.0,
+    "hand_calc": "AI = 0; w = 1; par bond at coupon yield = 100"
+  },
+  {
+    "name": "record_window",
+    "spec": {
+      "issue": "2020-01-15",
+      "maturity": "2030-01-15",
+      "coupon": 0.08,
+      "freq": 2,
+      "dc": "30_360",
+      "record_days": 15
+    },
+    "settle": "2025-07-05",
+    "y": 0.075,
+    "accrued": -0.2222222222222222,
+    "dirty": 101.67203714702899,
+    "clean": 101.89425936925122,
+    "hand_calc": "ex-coupon: AI = -4 * 10/180; Jul-25 coupon dropped; w = 10/180"
+  },
+  {
+    "name": "distressed_25",
+    "spec": {
+      "issue": "2022-07-15",
+      "maturity": "2032-07-15",
+      "coupon": 0.09,
+      "freq": 2,
+      "dc": "30_360"
+    },
+    "settle": "2025-07-15",
+    "clean_target": 25.0,
+    "yield_expected": 0.4452175881339635,
+    "hand_calc": "bisection on street price = 25; spread far above 1,000 bp"
+  }
+]
