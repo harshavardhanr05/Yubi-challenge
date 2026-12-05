@@ -35,14 +35,14 @@ Decision trade-offs and rationale:
 
 Layers: `core` (pure bond math) ← `data` ← `features` ← `models` ← `engine` ← `eval` ← `cli`/`ui`.
 
-- **Pricing:** street convention, `P = Σ CFₖ/(1+y/f)^(k+w)`; 5 day counts, EOM, stubs, amortising, step-up, record dates; Brent solver; vectorised `CashflowMatrix`.
+- **Pricing:** street convention, `P = Σ CFₖ/(1+y/f)^(k+w)` (`w` = first-period fraction); 5 day counts, EOM, stubs, amortising, step-up, record dates; Brent solver; vectorised `CashflowMatrix`.
 - **Model:** 7 LightGBM quantile models on `spread − anchor` (index-adjusted last trade / issuer / comparables) plus a sector-residual index.
-- **Uncertainty:** CQR, `Q = E₍⌈(n+1)(1−α)⌉₎`; Mondrian per rating × liquidity, parent fallback unless ≥50 points **and** ≥10 issuers; ACI `αₜ₊₁ = αₜ + γ·nₜ·(α − errₜ)` online.
+- **Uncertainty:** CQR, `Q` = the ⌈(n+1)(1−α)⌉-th smallest calibration score; Mondrian per rating × liquidity, parent fallback unless ≥50 points **and** ≥10 issuers; ACI `αₜ₊₁ = αₜ + γ·nₜ·(α − errₜ)` online.
 - **Why these:** trees handle mixed, missing features in seconds; conformal wraps any model; padded matrices price bonds in bulk.
 
 ## 5. Invariants, Concurrency & Edge Conditions
 
-18 invariants, each a test (`make test-invariants`): pricing (monotone, round-trip, dirty = clean + accrued, duration = bumps); **no look-ahead**; lo ≤ point ≤ hi, 80 ⊆ 90 ⊆ 95, price bounds = swapped spread bounds; coverage ≥ 1−α−3σ; byte-identical reruns; row accounting; disjoint issuer splits. Adversarial: **fuzz test** corrupts 3 % of every table (batch continues); seven **frozen-model scenarios**; 30/360 31st, ISDA leap year, stubs, record dates, stale curves. QuantLib parity on 1,000 bonds; 10 golden bonds. Concurrency: single-process batch, fixed LightGBM threads; the GUI serialises engine calls with one lock.
+18 invariants, each a test (`make test-invariants`): pricing (monotone, round-trip, dirty = clean + accrued, duration = bumps); **no look-ahead**; lo ≤ point ≤ hi, 80 ⊆ 90 ⊆ 95, price bounds = swapped spread bounds; coverage ≥ 1−α−3σ; byte-identical reruns; row accounting; disjoint issuer splits. Adversarial: **fuzz test** corrupts 3 % of every table (batch continues); seven **frozen-model scenarios**; 30/360 31st, ISDA leap year, stubs, record dates. QuantLib parity on 1,000 bonds; 10 golden bonds. Concurrency: single-process batch, fixed LightGBM threads, one lock around GUI engine calls.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
@@ -51,15 +51,15 @@ Layers: `core` (pure bond math) ← `data` ← `features` ← `models` ← `engi
 - **Fair-value MAE vs true spread (bp):** GBM+conformal **29.6** [95 % issuer-bootstrap CI 27.8, 31.6] vs last trade 40.0 vs matrix 59.7.
 - **Coverage of held-out trades at 80 / 90 / 95 %:** exchangeable (n = 9,505) 0.810 / 0.905 / 0.952; test period incl. stress, with ACI (n = 3,756) 0.801 / 0.897 / 0.949.
 - ACI recovers coverage after the shock in 15 vs 29 days; Mondrian worst-group gap 0.028 (pooled 0.079); width–error Spearman 0.45.
-- Run 56 s, peak 1.0 GB, cold build 69 s. Pricing 1.6 M bonds/s (12× scalar); 1,000-bond batch p50/p99 0.48/0.52 s. Calibration curves: `out/plots/reliability.png`.
+- Run 56 s, peak 1.0 GB, cold build 69 s. Pricing 1.5 M bonds/s (11× scalar); 1,000-bond batch p50/p99 0.48/0.53 s. Calibration curves: `out/plots/reliability.png`.
 
-**Frozen model, no retraining, on shifted markets** (MAE model / last trade / matrix; 90 % coverage frozen → ACI): liquidity drought 85 / 100 / 88, 0.64 → 0.85; rate +250 bp 42 / 55 / 71, 0.90 → 0.90.
+**Frozen model on shifted markets** (MAE model / last trade / matrix; 90 % coverage frozen → ACI): liquidity drought 85 / 100 / 88, 0.64 → 0.85; rate +250 bp 42 / 55 / 71, 0.90 → 0.89.
 
 ACI restores the coverage frozen calibration loses; the rate shock flags `OOD_FEATURE` everywhere.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
-float64 over Decimal (speed, 1e-12 error); padded cash-flow matrices trade memory for vectorised speed; batch CLI plus a thin GUI. 800 issuers over 500: 100 test issuers made clustered coverage noisy. At 10× (50k bonds, 2M trades) as-of joins and pricing-state build dominate → incremental daily features, DuckDB/Polars joins, partition by rating band, cached marks.
+float64 over Decimal; padded cash-flow matrices trade memory for vectorised speed; batch CLI plus a thin GUI. 800 issuers over 500: 100 test issuers made clustered coverage noisy. At 10× (50k bonds, 2M trades) as-of joins and pricing-state build dominate → incremental daily features, DuckDB/Polars joins, partition by rating band, cached marks.
 
 ## 8. AI Assistance Audit Log (Mandatory)
 
