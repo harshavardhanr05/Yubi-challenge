@@ -94,3 +94,20 @@ hand calculations, QuantLib parity and the golden set.
 - **Fix:** apply the step once per outcome in the daily batch
   (`alpha += gamma * n_t * (alpha - err_t)`), still using only days before t.
   ACI recovery dropped to 9 trading days and shock-week coverage rose to 77 %.
+
+## 9. Schema validation accepted non-finite numbers and absurd record windows (missing guard)
+
+- **Produced:** `parse_float` converted strings with `float()` and returned numbers
+  unchanged; `record_days` had only a lower bound. Both passed the "row accepted"
+  tests the AI wrote, because those tests used sensible bad values (negative coupon,
+  malformed date), not hostile ones.
+- **Wrong:** `"1e999"` (inf) as a curve tenor reached `PchipInterpolator`
+  (`ValueError: x must contain only finite values`) and `record_days = 10**18`
+  reached `timedelta` (`OverflowError`). One bad row killed the whole batch, which
+  violates NFR-05.
+- **Caught by:** a seeded fuzz test (`tests/integration/test_fuzz_corruption.py`)
+  that overwrites 3 % of every table's cells with garbage and runs validation plus
+  valuation; it failed on the first seed.
+- **Fix:** reject NaN/inf in `parse_float` (`SCHEMA_BAD_TYPE`), treat a NaN optional
+  trade yield as missing, and bound `record_days` to [0, 366] (`RANGE_VIOLATION`).
+  The fuzz test passes for the committed seeds and for a 20-seed, 6 % sweep.

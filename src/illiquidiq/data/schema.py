@@ -150,6 +150,8 @@ class BondRow(_Row):
             raise _fail(RejectCode.RANGE_VIOLATION, "zero-coupon bond with a positive coupon")
         if self.face_value <= 0 or self.issue_size_cr <= 0 or self.record_days < 0:
             raise _fail(RejectCode.RANGE_VIOLATION, "face_value, issue_size_cr must be > 0")
+        if self.record_days > 366:  # a record window longer than a year cannot be a real convention
+            raise _fail(RejectCode.RANGE_VIOLATION, f"record_days {self.record_days} outside [0, 366]")
         if self.maturity_date <= self.issue_date:
             raise _fail(RejectCode.BAD_DATES, "maturity on or before issue")
         if (self.maturity_date - self.issue_date).days > 50 * 366:
@@ -204,7 +206,7 @@ class TradeRow(_Row):
         classmethod(lambda cls, v: parse_date(v))
     )
     _f = field_validator("clean_price", "quantity_cr", "yield_pct", mode="before")(
-        classmethod(lambda cls, v: None if v is None else parse_float(v))
+        classmethod(lambda cls, v: None if v is None or (isinstance(v, float) and v != v) else parse_float(v))
     )
 
     @model_validator(mode="after")

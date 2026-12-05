@@ -98,9 +98,11 @@ def parse_float(v: Any) -> Any:
     if isinstance(v, str):
         s = v.strip().replace(",", "")
         try:
-            return float(s)
+            v = float(s)
         except ValueError as exc:
             raise _fail(RejectCode.SCHEMA_BAD_TYPE, f"not a number: {v!r}") from exc
+    if isinstance(v, int | float) and not isinstance(v, bool) and not math.isfinite(v):
+        raise _fail(RejectCode.SCHEMA_BAD_TYPE, f"non-finite number: {v!r}")  # NaN/inf never reach the maths
     return v
 
 

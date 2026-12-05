@@ -133,3 +133,29 @@ def test_zero_coupon_consistency_and_bad_isin() -> None:
     assert codes([bond(coupon_freq=0, coupon_rate=5)], BondRow) == ["RANGE_VIOLATION"]
     assert codes([bond(coupon_freq=3)], BondRow) == ["RANGE_VIOLATION"]
     assert codes([bond(isin="BAD")], BondRow) == ["SCHEMA_BAD_TYPE"]
+
+
+@pytest.mark.parametrize("bad", ["1e999", "inf", "-inf", float("inf")])
+def test_infinite_numbers_rejected(bad: object) -> None:
+    """NFR-05: inf never reaches the maths; the row is rejected with a code, not accepted."""
+    assert codes([bond(coupon_rate=bad)], BondRow) == ["SCHEMA_BAD_TYPE"]
+    assert codes([dict(date="2025-01-01", tenor_years=bad, yield_pct=7.0)], CurveRow) == ["SCHEMA_BAD_TYPE"]
+
+
+@pytest.mark.parametrize("bad", ["nan", float("nan")])
+def test_nan_in_required_number_rejected(bad: object) -> None:
+    """NFR-05: NaN in a required field is rejected (missing or bad type), never accepted."""
+    assert codes([bond(coupon_rate=bad)], BondRow)[0] in {"SCHEMA_BAD_TYPE", "SCHEMA_MISSING_FIELD"}
+
+
+def test_nan_trade_yield_is_treated_as_missing() -> None:
+    """The optional trade yield may be absent (NaN from Parquet); it is not a rejection."""
+    row = dict(trade_id="T1", isin="INE000000011", trade_date="2025-01-02", settle_date="2025-01-03")
+    assert codes([dict(row, clean_price=99.0, quantity_cr=1.0, yield_pct=float("nan"))], TradeRow) == []
+
+
+@pytest.mark.parametrize("days", [367, 10**18])
+def test_record_days_upper_bound(days: int) -> None:
+    """NFR-05: an absurd record window is RANGE_VIOLATION, not an OverflowError downstream."""
+    assert codes([bond(record_days=days)], BondRow) == ["RANGE_VIOLATION"]
+    assert codes([bond(record_days=15)], BondRow) == []

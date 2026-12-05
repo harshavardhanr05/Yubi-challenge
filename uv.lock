@@ -355,33 +355,33 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "joblib" },
-    { name = "lightgbm" },
-    { name = "matplotlib" },
-    { name = "numpy" },
-    { name = "pandas" },
-    { name = "pyarrow" },
-    { name = "pydantic", specifier = ">=2" },
-    { name = "pyyaml" },
-    { name = "scipy" },
-    { name = "typer" },
+    { name = "joblib", specifier = "==1.6.0" },
+    { name = "lightgbm", specifier = "==4.7.0" },
+    { name = "matplotlib", specifier = "==3.11.2" },
+    { name = "numpy", specifier = "==2.4.6" },
+    { name = "pandas", specifier = "==3.1.2" },
+    { name = "pyarrow", specifier = "==26.0.1" },
+    { name = "pydantic", specifier = "==2.14.4" },
+    { name = "pyyaml", specifier = "==6.0.4" },
+    { name = "scipy", specifier = "==1.17.1" },
+    { name = "typer", specifier = "==0.29.3" },
 ]
 
 [package.metadata.requires-dev]
 api = [
-    { name = "fastapi" },
-    { name = "uvicorn" },
+    { name = "fastapi", specifier = "==0.165.1" },
+    { name = "uvicorn", specifier = "==0.55.0" },
 ]
 dev = [
-    { name = "httpx" },
-    { name = "hypothesis" },
-    { name = "mypy" },
-    { name = "pandas-stubs" },
-    { name = "pytest" },
-    { name = "pytest-cov" },
-    { name = "quantlib" },
-    { name = "ruff" },
-    { name = "types-pyyaml" },
+    { name = "httpx", specifier = "==0.29.0" },
+    { name = "hypothesis", specifier = "==6.170.28" },
+    { name = "mypy", specifier = "==2.4.1" },
+    { name = "pandas-stubs", specifier = "==3.1.2.261202" },
+    { name = "pytest", specifier = "==9.2.0" },
+    { name = "pytest-cov", specifier = "==7.1.0" },
+    { name = "quantlib", specifier = "==1.44" },
+    { name = "ruff", specifier = "==0.17.6" },
+    { name = "types-pyyaml", specifier = "==6.0.12.20261122" },
 ]
 
 [[package]]

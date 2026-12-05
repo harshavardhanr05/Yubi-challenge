@@ -5,21 +5,21 @@ description = "Illiquid bond valuation engine with calibrated conformal predicti
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
-    "numpy",
-    "pandas",
-    "pyarrow",
-    "scipy",
-    "lightgbm",
-    "pydantic>=2",
-    "pyyaml",
-    "typer",
-    "matplotlib",
-    "joblib",
+    "numpy==2.4.6",
+    "pandas==3.1.2",
+    "pyarrow==26.0.1",
+    "scipy==1.17.1",
+    "lightgbm==4.7.0",
+    "pydantic==2.14.4",
+    "pyyaml==6.0.4",
+    "typer==0.29.3",
+    "matplotlib==3.11.2",
+    "joblib==1.6.0",
 ]
 
 [dependency-groups]
-dev = ["pytest", "pytest-cov", "hypothesis", "ruff", "mypy", "QuantLib", "pandas-stubs", "types-PyYAML", "httpx"]
-api = ["fastapi", "uvicorn"]
+dev = ["pytest==9.2.0", "pytest-cov==7.1.0", "hypothesis==6.170.28", "ruff==0.17.6", "mypy==2.4.1", "QuantLib==1.44", "pandas-stubs==3.1.2.261202", "types-PyYAML==6.0.12.20261122", "httpx==0.29.0"]
+api = ["fastapi==0.165.1", "uvicorn==0.55.0"]
 
 [project.scripts]
 illiquidiq = "illiquidiq.cli:app"
