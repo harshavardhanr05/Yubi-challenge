@@ -94,10 +94,19 @@ class CashflowMatrix:
     freq: FloatArray  # (n,)
     accrued: FloatArray  # (n,)
     time_to_maturity: FloatArray  # (n,)
+    n_flows: NDArray[np.int64] | None = None  # real (unpadded) flows per row
 
     @property
     def n(self) -> int:
         return int(self.amounts.shape[0])
+
+    def width_groups(self, rows: NDArray[np.int64] | None = None) -> list[tuple[NDArray[np.int64], int]]:
+        """Rows grouped by power-of-two flow counts so each group is priced on a trimmed slice."""
+        rows = np.arange(self.n) if rows is None else rows
+        counts = (self.n_flows if self.n_flows is not None else np.full(self.n, self.amounts.shape[1]))[rows]
+        width = np.maximum(1, 2 ** np.ceil(np.log2(np.maximum(counts, 1)))).astype(np.int64)
+        width = np.minimum(width, self.amounts.shape[1])
+        return [(rows[width == w], int(w)) for w in np.unique(width)]
 
 
 def build_cashflow_matrix(states: Sequence[PricingState]) -> CashflowMatrix:
@@ -111,7 +120,8 @@ def build_cashflow_matrix(states: Sequence[PricingState]) -> CashflowMatrix:
     freq = np.array([s.freq for s in states], dtype=np.float64)
     accrued = np.array([s.accrued for s in states], dtype=np.float64)
     ttm = np.array([s.time_to_maturity for s in states], dtype=np.float64)
-    return CashflowMatrix(amounts, exps, freq, accrued, ttm)
+    n_flows = np.array([len(s.amounts) for s in states], dtype=np.int64)
+    return CashflowMatrix(amounts, exps, freq, accrued, ttm, n_flows)
 
 
 def _discount(cfm: CashflowMatrix, y: FloatArray) -> tuple[FloatArray, FloatArray]:
@@ -128,9 +138,14 @@ def _discount(cfm: CashflowMatrix, y: FloatArray) -> tuple[FloatArray, FloatArra
 
 
 def price_vector(cfm: CashflowMatrix, y: FloatArray, *, clean: bool = False) -> FloatArray:
-    """Dirty (or clean) prices for every bond; ``y`` is (n,) or (n, k) yields. No Python loop."""
-    pv, _ = _discount(cfm, y)
-    dirty = pv.sum(axis=-1)
+    """Dirty (or clean) prices for every bond; ``y`` is (n,) or (n, k) yields. No per-bond loop."""
+    y = np.asarray(y, dtype=np.float64)
+    dirty = np.empty(y.shape)
+    for rows, w in cfm.width_groups():
+        sub = CashflowMatrix(cfm.amounts[rows, :w], cfm.exponents[rows, :w], cfm.freq[rows], cfm.accrued[rows],
+                             cfm.time_to_maturity[rows])
+        pv, _ = _discount(sub, y[rows])
+        dirty[rows] = pv.sum(axis=-1)
     if clean:
         acc = cfm.accrued.reshape((-1,) + (1,) * (dirty.ndim - 1))
         return dirty - acc

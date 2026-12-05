@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections.abc import Sequence
 from datetime import date, timedelta
 
@@ -55,7 +56,7 @@ def build_cashflows(spec: BondSpec, cal: Calendar) -> tuple[CashFlow, ...]:
 
 def remaining_cashflows(cfs: Sequence[CashFlow], settle: date) -> tuple[CashFlow, ...]:
     """Flows whose accrual period ends strictly after settlement (a coupon on ``settle`` is excluded)."""
-    return tuple(cf for cf in cfs if cf.accrual_end > settle)
+    return tuple(cfs[bisect_right(cfs, settle, key=lambda cf: cf.accrual_end):])
 
 
 def is_ex_coupon(spec: BondSpec, cf: CashFlow, settle: date) -> bool:

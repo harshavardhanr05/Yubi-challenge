@@ -1,0 +1,8 @@
+# Out-of-sample generator shift (EC-62): different seed, ratings one notch worse,
+# spreads +30%, liquidity halved. Nothing in models/ or engine/ is retuned.
+extends: fast.yaml
+seed: 777
+generator:
+  rating_shift_notches: 1
+  spread: {scale: 1.3}
+  liquidity: {multiplier: 0.5}

@@ -1,0 +1,6 @@
+# `make run` configuration: about half the default universe, sized to finish well
+# inside the 3-minute budget (SRS 10.4).
+extends: default.yaml
+generator:
+  n_issuers: 500
+  n_days: 375

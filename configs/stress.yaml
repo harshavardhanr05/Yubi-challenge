@@ -1,0 +1,4 @@
+# Stress scenario: the market shock is doubled (SRS 5.5, live-change playbook).
+extends: fast.yaml
+generator:
+  stress: {jump_bps: 300.0, vol_multiplier: 3.0}

@@ -46,3 +46,26 @@ hand calculations, QuantLib parity and the golden set.
 - **Fix:** parity compares prices only where both conventions coincide (ICMA; 30/360
   with coupon days ≤ 28 and settlement not on the 31st). Accrued parity still covers
   every case. The difference is documented in the parity test docstring.
+
+## 5. Vectorised yield solver replaced converged roots (real bug)
+
+- **Produced:** an active-set Newton/bisection solver that retires a row when
+  `|P(y) - target| < 1e-12`, after computing the next step.
+- **Wrong:** at convergence the Newton step lands exactly on the bracket edge `a`
+  (just set to the current `y`), so the strict test `newton > a` failed and a
+  bisection step `(a + b) / 2` overwrote the converged root. It was then retired
+  as "done". Zero-coupon bonds came back about 230 bp off.
+- **Caught by:** the cleaning stage's `PRICE_YIELD_MISMATCH` count jumping from 1 to
+  6 after a performance refactor; the scalar Brent solver disagreed on those rows.
+- **Fix:** a converged row keeps its current yield; the bracket test is inclusive.
+  Regression test `test_vector_solver_keeps_converged_root_for_zero_coupon`.
+
+## 6. Integer overflow in a de-duplication key (real bug)
+
+- **Produced:** `codes[0] * (n_levels + 1) + codes[1]` to build one key per
+  `(isin, settlement date)` from a pandas `MultiIndex`.
+- **Wrong:** MultiIndex codes are `int16` for small level counts, so the product
+  overflowed and unrelated trades shared a pricing state (19,508 false
+  `PRICE_YIELD_MISMATCH` warnings).
+- **Caught by:** the cleaning summary log line.
+- **Fix:** cast codes to `int64` before combining.

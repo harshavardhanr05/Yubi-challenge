@@ -1,0 +1,13 @@
+# Tiny market for unit, invariant and integration tests (about 300 bonds, 120 days).
+extends: default.yaml
+generator:
+  n_issuers: 80
+  n_days: 120
+  bonds_per_issuer: [2, 6]
+  liquidity: {base_p: 0.15}
+conformal:
+  min_group_size: 30
+model:
+  lgbm: {n_estimators: 120, min_child_samples: 20}
+runtime:
+  bootstrap_n: 200

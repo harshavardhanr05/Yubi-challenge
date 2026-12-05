@@ -70,3 +70,13 @@ def test_vector_solver_matches_scalar() -> None:
             assert np.isnan(ys[i])
             continue
         assert ys[i] == pytest.approx(ref, abs=1e-10)
+
+
+def test_vector_solver_keeps_converged_root_for_zero_coupon() -> None:
+    """Regression: a converged Newton step on the bracket edge must not be replaced by bisection."""
+    z = BondSpec("INE000000002", date(2025, 7, 18), date(2038, 7, 18), 0.0, 0, DayCount.ACT365F)
+    zc = build_cashflows(z, CAL)
+    settle = date(2026, 1, 1)
+    ref = yield_from_clean_price(z, zc, settle, 14.5352)
+    got = yield_vector(build_cashflow_matrix([pricing_state(z, zc, settle)]), np.array([14.5352]))
+    assert got[0] == pytest.approx(ref, abs=1e-12)

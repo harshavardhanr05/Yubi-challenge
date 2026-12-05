@@ -74,21 +74,30 @@ def yield_vector(
         fb = price_vector(cfm, b) - target
     ok = (fa >= 0) & (fb <= 0) & np.isfinite(target)
     y = np.where(ok, 0.5 * (a + b), np.nan)
-    a, b = np.where(ok, a, 0.0), np.where(ok, b, 0.0)
-    y_safe = np.where(ok, y, 0.0)
+    act = np.nonzero(ok)[0]  # iterate only on rows that have not converged yet
     for _ in range(iters):
-        base = 1.0 + y_safe / cfm.freq
-        disc = cfm.amounts * base[:, None] ** (-cfm.exponents)
-        p = disc.sum(axis=1) - target
-        dp = -(disc * cfm.exponents).sum(axis=1) / (cfm.freq * base)
-        a = np.where(p > 0, y_safe, a)  # price too high -> yield must rise
-        b = np.where(p <= 0, y_safe, b)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            newton = y_safe - p / dp
-        inside = (newton > a) & (newton < b) & np.isfinite(newton)
-        y_new = np.where(inside, newton, 0.5 * (a + b))
-        if np.all(np.abs(y_new - y_safe)[ok] < 1e-14):
-            y_safe = y_new
+        if act.size == 0:
             break
-        y_safe = y_new
-    return np.where(ok, y_safe, np.nan)
+        ya, fa_ = y[act], cfm.freq[act]
+        base = 1.0 + ya / fa_
+        p = np.empty(act.size)
+        dp = np.empty(act.size)
+        pos = np.arange(act.size)
+        for rows, w in cfm.width_groups(act):
+            sel = pos[np.isin(act, rows, assume_unique=True)]
+            ex, am = cfm.exponents[act[sel], :w], cfm.amounts[act[sel], :w]
+            disc = am * base[sel, None] ** (-ex)
+            p[sel] = disc.sum(axis=1) - target[act[sel]]
+            dp[sel] = -(disc * ex).sum(axis=1) / (fa_[sel] * base[sel])
+        a[act] = np.where(p > 0, ya, a[act])  # price too high -> yield must rise
+        b[act] = np.where(p <= 0, ya, b[act])
+        with np.errstate(divide="ignore", invalid="ignore"):
+            newton = ya - p / dp
+        inside = (newton >= a[act]) & (newton <= b[act]) & np.isfinite(newton)
+        converged = np.abs(p) < 1e-12
+        # a converged row keeps its yield: a bisection step here would discard the root
+        y_new = np.where(converged, ya, np.where(inside, newton, 0.5 * (a[act] + b[act])))
+        y[act] = y_new
+        done = converged | (np.abs(y_new - ya) < 1e-14) | (b[act] - a[act] < 1e-15)
+        act = act[~done]
+    return np.where(ok, y, np.nan)

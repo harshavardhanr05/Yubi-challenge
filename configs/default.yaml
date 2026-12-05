@@ -1,0 +1,123 @@
+# IlliquidIQ default configuration: full benchmark run (SRS 10.4).
+# Every threshold lives here; generator parameters are read ONLY by data/generator.py.
+seed: 20261206
+
+generator:
+  start_date: "2025-01-01"
+  n_days: 500                 # business days simulated
+  n_issuers: 1200
+  bonds_per_issuer: [1, 6]    # inclusive range
+  rating_shift_notches: 0     # out-of-sample tests shift the rating mix
+  rating_mix: {AAA: 0.10, AA+: 0.10, AA: 0.12, AA-: 0.12, A+: 0.11, A: 0.10, A-: 0.09,
+               BBB+: 0.07, BBB: 0.06, BBB-: 0.05, BB_AND_BELOW: 0.04, NR: 0.04}
+  sector_mix: {NBFC: 0.20, BANK: 0.10, PSU: 0.10, INFRA: 0.10, REALTY: 0.08,
+               MANUFACTURING: 0.15, POWER: 0.10, MFI: 0.07, OTHER: 0.10}
+  seniority_mix: {SENIOR_SECURED: 0.45, SENIOR_UNSECURED: 0.45, SUBORDINATED: 0.10}
+  spread:
+    scale: 1.0                # multiplies every spread component (EC-62 uses 1.3)
+    level_bps: {AAA: 60, AA+: 85, AA: 110, AA-: 140, A+: 175, A: 215, A-: 260,
+                BBB+: 320, BBB: 400, BBB-: 480, BB_AND_BELOW: 750, NR: 550}
+    sector_premium_bps: {NBFC: 25, BANK: 0, PSU: -20, INFRA: 15, REALTY: 60,
+                         MANUFACTURING: 10, POWER: 5, MFI: 45, OTHER: 20}
+    slope_bps_per_log_year: {base: 12.0, per_notch: 4.0}
+    issuer_sigma_bps: 35.0
+    issuer_drift: {phi: 0.98, sigma_bps: 2.0}
+    market: {phi: 0.995, sigma_bps: 1.5, beta_base: 0.6, beta_per_notch: 0.12}
+    illiquidity_bps_per_log_size: 12.0
+    seniority_bps: {SENIOR_SECURED: -10, SENIOR_UNSECURED: 0, SUBORDINATED: 45}
+    bond_sigma_bps: 8.0
+    floor_bps: -80.0
+  stress: {start_frac: 0.82, length_days: 10, jump_bps: 150.0, vol_multiplier: 2.0}
+  curve:
+    ns_mean: [7.20, -0.90, 0.60]          # Nelson-Siegel betas in percent
+    ns_phi: 0.995
+    ns_sigma: [0.012, 0.015, 0.020]       # daily shocks in percent
+    lam: 2.0
+    tenors: [0.25, 0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30, 40]
+    missing_share: 0.01                   # days with no published curve (CURVE_STALE)
+  ratings: {transition_every_days: 21, p_downgrade: 0.012, p_upgrade: 0.008}
+  instruments:
+    tenor_years: [1, 15]
+    long_tenor_share: 0.03
+    long_tenor_years: 30
+    amortizing_share: 0.10
+    step_up_share: 0.05
+    callable_share: 0.05
+    zero_share: 0.04
+    issued_before_start_share: 0.85
+    freq_mix: {1: 0.55, 2: 0.25, 4: 0.12, 12: 0.08}
+    day_count_mix: {ACT365F: 0.50, ACTACT_ICMA: 0.20, ACTACT_ISDA: 0.10, "30_360": 0.15, "30E_360": 0.05}
+  issue_size_cr: {log_mean: 5.5, log_sigma: 1.0}
+  liquidity: {base_p: 0.07, size_elasticity: 0.6, per_notch: -0.04, dispersion: 0.8,
+              max_p: 0.6, extra_trade_p: 0.3, multiplier: 1.0}
+  trade_size_cr: {log_mean: 1.5, log_sigma: 1.2}
+  noise: {sigma0_bps: 5.0, kappa: 6.0, t_df: 4, outlier_share: 0.003, outlier_bps: [200, 800]}
+
+split:
+  train: 0.6
+  cal: 0.2
+  test: 0.2
+  time_cut: 0.7               # first 70% of days train/calibrate; last 30% test only
+
+features:
+  rating_bands: {AAA: AAA, AA+: AA, AA: AA, AA-: AA, A+: A, A: A, A-: A,
+                 BBB+: BBB, BBB: BBB, BBB-: BBB, BB_AND_BELOW: HY_NR, NR: HY_NR}
+  sector_groups: {NBFC: FIN, BANK: FIN, MFI: FIN, PSU: PUBLIC, INFRA: PUBLIC, POWER: PUBLIC,
+                  REALTY: CORP, MANUFACTURING: CORP, OTHER: CORP}
+  tenor_bucket_edges: [0, 1, 3, 5, 10, 100]
+  index_keys: [rating_band, tenor_bucket]
+  index_window_days: 7         # calendar days of trades in the rolling bucket median
+  comparables_window_days: 30
+  comparables_min_count: 5
+  knn_k: 10
+  trade_count_window_days: 90
+  liquidity_tier_edges: [0, 3]   # 0 trades/90d -> ILLIQUID, 1..3 -> LOW, >3 -> LIQUID
+  cleaning:
+    z_drop: 6.0
+    z_downweight: 3.0
+    downweight: 0.25
+    group_keys: [rating_band, tenor_bucket]
+    min_group: 5
+    min_scale_bps: 15.0
+    spread_floor_bps: -100.0
+    yield_mismatch_bps: 5.0
+
+model:
+  quantiles: [0.025, 0.05, 0.10, 0.50, 0.90, 0.95, 0.975]
+  lgbm:
+    n_estimators: 250
+    learning_rate: 0.05
+    num_leaves: 31
+    min_child_samples: 40
+    colsample_bytree: 0.9
+    reg_lambda: 1.0
+    max_bin: 255
+
+conformal:
+  alphas: [0.20, 0.10, 0.05]
+  mondrian: true
+  mondrian_keys: [rating_band, liquidity_tier]
+  min_group_size: 50
+  max_width_bps: 1500.0
+  aci: {gamma: 0.005, alpha_min: 0.001, alpha_max: 0.5, gamma_grid: [0.001, 0.005, 0.02]}
+
+flags:
+  stale_own_days: 30
+  issuer_window_days: 90
+  few_comparables: 5
+  ood_quantiles: [0.005, 0.995]
+  ood_features: [tenor_rem, coupon, log_issue_size, rating_num, curve_yield]
+  distressed_bps: 1000.0
+
+grading: {a_max: 0.75, b_max: 1.25, c_max: 2.0}
+
+runtime:
+  num_threads: 4
+  eval_stride: 5
+  settle_lag_days: 1
+  time_budget_s: 120
+  rolling_window_days: 20
+  recovery_tolerance: 0.02
+  bootstrap_n: 1000
+  holidays: ["2025-01-26", "2025-03-14", "2025-08-15", "2025-10-02", "2025-10-21",
+             "2025-12-25", "2026-01-26", "2026-03-04", "2026-08-15", "2026-10-02", "2026-12-25"]
