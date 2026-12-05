@@ -28,8 +28,13 @@ class Timings:
     def check_budget(self) -> bool:
         if not self.warned and self.elapsed >= self.warn_frac * self.budget_s:
             self.warned = True
-            warn("timing", "budget_80pct", elapsed_s=round(self.elapsed, 2), budget_s=self.budget_s,
-                 stages={k: round(v, 2) for k, v in self.stages.items()})
+            warn(
+                "timing",
+                "budget_80pct",
+                elapsed_s=round(self.elapsed, 2),
+                budget_s=self.budget_s,
+                stages={k: round(v, 2) for k, v in self.stages.items()},
+            )
         return self.warned
 
     @contextmanager

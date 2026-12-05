@@ -28,8 +28,16 @@ CAL = Calendar()
 def _spec(c: dict) -> BondSpec:  # type: ignore[type-arg]
     s = c["spec"]
     amort = tuple((date.fromisoformat(d), f) for d, f in s.get("amortization", []))
-    return BondSpec("INE000000001", date.fromisoformat(s["issue"]), date.fromisoformat(s["maturity"]), s["coupon"],
-                    s["freq"], DayCount(s["dc"]), amortization=amort, record_days=s.get("record_days", 0))
+    return BondSpec(
+        "INE000000001",
+        date.fromisoformat(s["issue"]),
+        date.fromisoformat(s["maturity"]),
+        s["coupon"],
+        s["freq"],
+        DayCount(s["dc"]),
+        amortization=amort,
+        record_days=s.get("record_days", 0),
+    )
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])

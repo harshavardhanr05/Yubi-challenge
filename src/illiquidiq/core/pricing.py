@@ -82,7 +82,9 @@ def price_from_spread(
     cy = float(curve.yield_at(state.time_to_maturity))
     y = cy + spread_bps / 1e4
     dirty = dirty_from_state(state, y)
-    return PriceResult(curve_yield=cy, yield_=y, clean=dirty - state.accrued, dirty=dirty, accrued=state.accrued)
+    return PriceResult(
+        curve_yield=cy, yield_=y, clean=dirty - state.accrued, dirty=dirty, accrued=state.accrued
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,8 +144,13 @@ def price_vector(cfm: CashflowMatrix, y: FloatArray, *, clean: bool = False) -> 
     y = np.asarray(y, dtype=np.float64)
     dirty = np.empty(y.shape)
     for rows, w in cfm.width_groups():
-        sub = CashflowMatrix(cfm.amounts[rows, :w], cfm.exponents[rows, :w], cfm.freq[rows], cfm.accrued[rows],
-                             cfm.time_to_maturity[rows])
+        sub = CashflowMatrix(
+            cfm.amounts[rows, :w],
+            cfm.exponents[rows, :w],
+            cfm.freq[rows],
+            cfm.accrued[rows],
+            cfm.time_to_maturity[rows],
+        )
         pv, _ = _discount(sub, y[rows])
         dirty[rows] = pv.sum(axis=-1)
     if clean:

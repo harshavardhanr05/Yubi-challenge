@@ -40,8 +40,10 @@ def fill_anchor(f: pd.DataFrame, priors: dict[str, float], global_prior: float) 
 
 def _ood_ranges(X: pd.DataFrame, cfg: Config) -> dict[str, Any]:
     lo_q, hi_q = (float(q) for q in cfg.flags["ood_quantiles"])
-    ranges = {c: (float(np.nanquantile(X[c], lo_q)), float(np.nanquantile(X[c], hi_q)))
-              for c in cfg.flags["ood_features"]}
+    ranges = {
+        c: (float(np.nanquantile(X[c], lo_q)), float(np.nanquantile(X[c], hi_q)))
+        for c in cfg.flags["ood_features"]
+    }
     seen = {c: sorted(float(v) for v in X[c].dropna().unique()) for c in CATEGORICAL}
     return {"ranges": ranges, "categories": seen}
 
@@ -76,20 +78,30 @@ def fit_bundle(market: MarketData, splits: Splits, cfg: Config) -> tuple[ModelBu
     for alpha in (float(a) for a in cc["alphas"]):
         lo, hi = level_columns(alpha, quantiles)
         args = (q_cal[:, lo], q_cal[:, hi], y_cal)
-        mondrian[f"{alpha:.2f}"] = CQRCalibrator(alpha, cc["min_group_size"], cc["max_width_bps"], min_cl).fit(
-            *args, groups, issuers)
-        pooled[f"{alpha:.2f}"] = CQRCalibrator(alpha, cc["min_group_size"], cc["max_width_bps"]).fit(*args, None)
+        mondrian[f"{alpha:.2f}"] = CQRCalibrator(
+            alpha, cc["min_group_size"], cc["max_width_bps"], min_cl
+        ).fit(*args, groups, issuers)
+        pooled[f"{alpha:.2f}"] = CQRCalibrator(alpha, cc["min_group_size"], cc["max_width_bps"]).fit(
+            *args, None
+        )
         if abs(alpha - 0.10) < 1e-9:
             l90, h90, _ = mondrian[f"{alpha:.2f}"].interval(q_cal[:, lo], q_cal[:, hi], groups)
             w = pd.Series(h90 - l90)
             ref_widths = w.groupby(fcal["rating_band"].to_numpy()).median().to_dict()
             ref_widths["__all__"] = float(w.median())
     extra = {
-        "quantiles": quantiles, "priors": priors, "global_prior": global_prior, "ref_widths": ref_widths,
-        "train_ranges": _ood_ranges(X_tr, cfg), "pooled": pooled,
-        "n_train": len(tr_grid), "n_cal": len(cal_grid),
+        "quantiles": quantiles,
+        "priors": priors,
+        "global_prior": global_prior,
+        "ref_widths": ref_widths,
+        "train_ranges": _ood_ranges(X_tr, cfg),
+        "pooled": pooled,
+        "n_train": len(tr_grid),
+        "n_cal": len(cal_grid),
     }
     info = {"train_rows": len(tr_grid), "cal_rows": len(cal_grid), "cal_groups": int(len(set(groups)))}
     log_event("train", "fitted", **info)
-    bundle = ModelBundle({"gbm": gbm, "carry": carry, "matrix": matrix}, mondrian, list(FEATURES), cfg.hash, extra)
+    bundle = ModelBundle(
+        {"gbm": gbm, "carry": carry, "matrix": matrix}, mondrian, list(FEATURES), cfg.hash, extra
+    )
     return bundle, info

@@ -39,7 +39,11 @@ def _market_factor(g: dict[str, Any], n_days: int, rng: np.random.Generator) -> 
 
 
 def gen_spreads(
-    g: dict[str, Any], issuers: pd.DataFrame, path: np.ndarray, bonds: pd.DataFrame, days: list[date],
+    g: dict[str, Any],
+    issuers: pd.DataFrame,
+    path: np.ndarray,
+    bonds: pd.DataFrame,
+    days: list[date],
     rng: np.random.Generator,
 ) -> tuple[pd.DataFrame, tuple[date, date]]:
     sp = g["spread"]
@@ -64,16 +68,25 @@ def gen_spreads(
     mat = pd.to_datetime(bonds["maturity_date"]).to_numpy().astype("datetime64[D]")
     iss = pd.to_datetime(bonds["issue_date"]).to_numpy().astype("datetime64[D]")
     ttm = np.maximum((mat[:, None] - day_ns[None, :]).astype(np.int64) / 365.0, 0.0)
-    s = (level + sector[:, None] + theta * np.log1p(ttm) + issuers["u"].to_numpy()[iss_idx][:, None]
-         + v[iss_idx] + beta * m[None, :] + (illiq + senior + e_b)[:, None])
+    s = (
+        level
+        + sector[:, None]
+        + theta * np.log1p(ttm)
+        + issuers["u"].to_numpy()[iss_idx][:, None]
+        + v[iss_idx]
+        + beta * m[None, :]
+        + (illiq + senior + e_b)[:, None]
+    )
     s = np.maximum(float(sp["scale"]) * s, float(sp["floor_bps"]))
     alive = (iss[:, None] <= day_ns[None, :]) & (day_ns[None, :] < mat[:, None])
     b_idx, t_idx = np.nonzero(alive)
-    out = pd.DataFrame({
-        "isin": bonds["isin"].to_numpy()[b_idx],
-        "date": pd.to_datetime(day_ns[t_idx]),
-        "spread_bps": np.round(s[b_idx, t_idx], 6),
-    })
+    out = pd.DataFrame(
+        {
+            "isin": bonds["isin"].to_numpy()[b_idx],
+            "date": pd.to_datetime(day_ns[t_idx]),
+            "spread_bps": np.round(s[b_idx, t_idx], 6),
+        }
+    )
     out.attrs["matrix"] = s
     out.attrs["alive"] = alive
     return out, (days[s0], days[s1])
@@ -86,8 +99,15 @@ def _published_curve(betas: np.ndarray, g: dict[str, Any]) -> InterpolatedCurve:
 
 
 def gen_trades(
-    g: dict[str, Any], issuers: pd.DataFrame, path: np.ndarray, bonds: pd.DataFrame, days: list[date],
-    true_spreads: pd.DataFrame, betas: np.ndarray, cal: Calendar, rng: np.random.Generator,
+    g: dict[str, Any],
+    issuers: pd.DataFrame,
+    path: np.ndarray,
+    bonds: pd.DataFrame,
+    days: list[date],
+    true_spreads: pd.DataFrame,
+    betas: np.ndarray,
+    cal: Calendar,
+    rng: np.random.Generator,
 ) -> pd.DataFrame:
     """Bernoulli(p_i) trading per bond-day; noisy observed spreads priced through the core."""
     lq, nz, ts = g["liquidity"], g["noise"], g["trade_size_cr"]
@@ -96,9 +116,13 @@ def gen_trades(
     iss_idx = pd.Index(issuers["issuer_id"]).get_indexer(bonds["issuer_id"])
     size = bonds["issue_size_cr"].to_numpy()
     rating0 = path[iss_idx, 0]
-    p = (float(lq["base_p"]) * (size / np.median(size)) ** float(lq["size_elasticity"])
-         * np.exp(float(lq["per_notch"]) * rating0) * np.exp(rng.normal(0, float(lq["dispersion"]), len(bonds)))
-         * float(lq.get("multiplier", 1.0)))
+    p = (
+        float(lq["base_p"])
+        * (size / np.median(size)) ** float(lq["size_elasticity"])
+        * np.exp(float(lq["per_notch"]) * rating0)
+        * np.exp(rng.normal(0, float(lq["dispersion"]), len(bonds)))
+        * float(lq.get("multiplier", 1.0))
+    )
     p = np.clip(p, 0.0, float(lq["max_p"]))
     traded = alive & (rng.random(alive.shape) < p[:, None])
     b_ev, t_ev = np.nonzero(traded)
@@ -132,14 +156,16 @@ def gen_trades(
     y = cy[ev_of_trade] + spread / 1e4
     cfm = build_cashflow_matrix([states[e] for e in ev_of_trade]) if n else None
     clean = price_vector(cfm, y, clean=True) if cfm is not None else np.empty(0)
-    trades = pd.DataFrame({
-        "trade_id": [f"T{i:09d}" for i in range(n)],
-        "isin": bonds["isin"].to_numpy()[b_tr],
-        "trade_date": pd.to_datetime(np.array(days, dtype="datetime64[D]")[t_tr]),
-        "settle_date": pd.to_datetime(np.array(settles, dtype="datetime64[D]")[ev_of_trade]) if n else [],
-        "clean_price": np.round(clean, 4),
-        "yield_pct": np.round(y * 100, 4),
-        "quantity_cr": np.round(qty, 3),
-    })
+    trades = pd.DataFrame(
+        {
+            "trade_id": [f"T{i:09d}" for i in range(n)],
+            "isin": bonds["isin"].to_numpy()[b_tr],
+            "trade_date": pd.to_datetime(np.array(days, dtype="datetime64[D]")[t_tr]),
+            "settle_date": pd.to_datetime(np.array(settles, dtype="datetime64[D]")[ev_of_trade]) if n else [],
+            "clean_price": np.round(clean, 4),
+            "yield_pct": np.round(y * 100, 4),
+            "quantity_cr": np.round(qty, 3),
+        }
+    )
     ok = (trades["clean_price"] > 0) & (trades["clean_price"] <= 300)
     return trades[ok].reset_index(drop=True)

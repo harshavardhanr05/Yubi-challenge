@@ -17,8 +17,9 @@ def settle_dates(market: MarketData, as_of: pd.Series, lag: int) -> pd.Series:
     return as_of.map(uniq).astype("datetime64[ns]")
 
 
-def price_rows(market: MarketData, isins: np.ndarray, as_of: pd.Series, settle: pd.Series,
-               spreads: np.ndarray) -> dict[str, Any]:
+def price_rows(
+    market: MarketData, isins: np.ndarray, as_of: pd.Series, settle: pd.Series, spreads: np.ndarray
+) -> dict[str, Any]:
     """Price every row at each spread column. ``spreads`` is (n, k) in bps.
 
     The G-sec curve is the one published on ``as_of`` (the latest earlier curve when
@@ -42,6 +43,12 @@ def price_rows(market: MarketData, isins: np.ndarray, as_of: pd.Series, settle: 
     clean = price_vector(cfm, y, clean=True)
     risk = risk_vector(cfm, y[:, 0])
     return {
-        "curve_yield": curve_y, "yield": y, "clean": clean, "accrued": cfm.accrued,
-        "dirty": clean[:, 0] + cfm.accrued, "risk": risk, "curve_stale": stale, "curve_extrapolated": extrap,
+        "curve_yield": curve_y,
+        "yield": y,
+        "clean": clean,
+        "accrued": cfm.accrued,
+        "dirty": clean[:, 0] + cfm.accrued,
+        "risk": risk,
+        "curve_stale": stale,
+        "curve_extrapolated": extrap,
     }

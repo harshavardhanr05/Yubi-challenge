@@ -26,8 +26,12 @@ from illiquidiq.core import (
 from tests.strategies import bond_specs, settle_dates, yields
 
 CAL = Calendar()
-PROFILE = settings(max_examples=200, derandomize=True, deadline=None,
-                   suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
+PROFILE = settings(
+    max_examples=200,
+    derandomize=True,
+    deadline=None,
+    suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large],
+)
 
 
 @PROFILE
@@ -75,7 +79,7 @@ def test_inv04_accrued_bounds(spec, data) -> None:  # type: ignore[no-untyped-de
     s = data.draw(settle_dates(spec))
     acc = accrued_interest(spec, cfs, s)
     cur = remaining_cashflows(cfs, s)[0]
-    assert 0.0 <= acc
+    assert acc >= 0.0
     assert acc < cur.coupon + 1e-12 or cur.coupon == 0.0
     for cf in cfs[:-1]:
         if cf.accrual_end > spec.issue_date:
@@ -102,8 +106,12 @@ def test_inv06_schedule_increasing_ends_at_maturity(spec) -> None:  # type: igno
 
 
 @PROFILE
-@given(d=st.dates(date(2000, 1, 1), date(2060, 1, 1)), a=st.integers(0, 4000), b=st.integers(0, 4000),
-       dc=st.sampled_from(list(DayCount)))
+@given(
+    d=st.dates(date(2000, 1, 1), date(2060, 1, 1)),
+    a=st.integers(0, 4000),
+    b=st.integers(0, 4000),
+    dc=st.sampled_from(list(DayCount)),
+)
 def test_inv07_year_fraction(d, a, b, dc) -> None:  # type: ignore[no-untyped-def]
     """INV-07: yf(d, d) = 0, non-negative, additive for ACT/365F."""
     m, e = d + timedelta(days=a), d + timedelta(days=a + b)

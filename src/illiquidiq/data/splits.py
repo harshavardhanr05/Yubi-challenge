@@ -34,8 +34,11 @@ class Splits:
 
 
 def assert_disjoint(s: Splits) -> None:
-    pairs = (("train", s.train_issuers, "cal", s.cal_issuers), ("train", s.train_issuers, "test", s.test_issuers),
-             ("cal", s.cal_issuers, "test", s.test_issuers))
+    pairs = (
+        ("train", s.train_issuers, "cal", s.cal_issuers),
+        ("train", s.train_issuers, "test", s.test_issuers),
+        ("cal", s.cal_issuers, "test", s.test_issuers),
+    )
     for a, sa, b, sb in pairs:
         both = sa & sb
         if both:

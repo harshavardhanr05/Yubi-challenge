@@ -45,12 +45,14 @@ def _gen_issuers(g: dict[str, Any], rng: np.random.Generator) -> pd.DataFrame:
     ratings = np.array([RATINGS.index(r) for r in _choice(rng, g["rating_mix"], n)])
     shift = int(g.get("rating_shift_notches", 0))
     ratings = np.where(ratings < HY, np.minimum(ratings + shift, HY), ratings)
-    return pd.DataFrame({
-        "issuer_id": [f"ISS{i:05d}" for i in range(n)],
-        "sector": _choice(rng, g["sector_mix"], n).astype(str),
-        "rating0": ratings,
-        "u": rng.normal(0.0, float(g["spread"]["issuer_sigma_bps"]), n),
-    })
+    return pd.DataFrame(
+        {
+            "issuer_id": [f"ISS{i:05d}" for i in range(n)],
+            "sector": _choice(rng, g["sector_mix"], n).astype(str),
+            "rating0": ratings,
+            "u": rng.normal(0.0, float(g["spread"]["issuer_sigma_bps"]), n),
+        }
+    )
 
 
 def _gen_ratings(g: dict[str, Any], rating0: np.ndarray, n_days: int, rng: np.random.Generator) -> np.ndarray:
@@ -79,7 +81,9 @@ def _rating_history(path: np.ndarray, days: list[date], start: date) -> list[str
     return out
 
 
-def _gen_curves(g: dict[str, Any], days: list[date], rng: np.random.Generator) -> tuple[pd.DataFrame, np.ndarray]:
+def _gen_curves(
+    g: dict[str, Any], days: list[date], rng: np.random.Generator
+) -> tuple[pd.DataFrame, np.ndarray]:
     """Nelson-Siegel betas follow a daily AR(1); returns the published table and betas."""
     cc = g["curve"]
     mean = np.array(cc["ns_mean"], dtype=float)
@@ -98,11 +102,16 @@ def _gen_curves(g: dict[str, Any], days: list[date], rng: np.random.Generator) -
             continue
         ns = NelsonSiegelCurve(*betas[t], lam=float(cc["lam"]))
         ys = np.round(ns.yield_at(tenors), 6)
-        rows.extend({"date": d, "tenor_years": float(k), "yield_pct": float(y)} for k, y in zip(tenors, ys, strict=True))
+        rows.extend(
+            {"date": d, "tenor_years": float(k), "yield_pct": float(y)}
+            for k, y in zip(tenors, ys, strict=True)
+        )
     return pd.DataFrame(rows), betas
 
 
-def _gen_bonds(g: dict[str, Any], issuers: pd.DataFrame, days: list[date], rng: np.random.Generator) -> pd.DataFrame:
+def _gen_bonds(
+    g: dict[str, Any], issuers: pd.DataFrame, days: list[date], rng: np.random.Generator
+) -> pd.DataFrame:
     ic, sp = g["instruments"], g["spread"]
     start, end = days[0], days[-1]
     lo, hi = (int(x) for x in g["bonds_per_issuer"])
@@ -124,26 +133,53 @@ def _gen_bonds(g: dict[str, Any], issuers: pd.DataFrame, days: list[date], rng: 
             zero = rng.random() < float(ic["zero_share"])
             freq = 0 if zero else int(_choice(rng, ic["freq_mix"], 1)[0])
             dc = str(_choice(rng, ic["day_count_mix"], 1)[0])
-            par = float(ns_mean.yield_at(months / 12)) * 100 + float(sp["level_bps"][RATINGS[iss.rating0]]) / 100
+            par = (
+                float(ns_mean.yield_at(months / 12)) * 100
+                + float(sp["level_bps"][RATINGS[iss.rating0]]) / 100
+            )
             coupon = 0.0 if zero else round(par, 2)
             amort, step = "", ""
             if freq and months >= 36 and rng.random() < float(ic["amortizing_share"]):
                 ds = [add_months(maturity, -24), add_months(maturity, -12), maturity]
-                amort = json.dumps([{"date": d.isoformat(), "pct_of_face": p}
-                                    for d, p in zip(ds, (33.33, 33.33, 33.34), strict=True)])
+                amort = json.dumps(
+                    [
+                        {"date": d.isoformat(), "pct_of_face": p}
+                        for d, p in zip(ds, (33.33, 33.33, 33.34), strict=True)
+                    ]
+                )
             elif freq and rng.random() < float(ic["step_up_share"]):
-                step = json.dumps([{"from_date": add_months(issue, months // 2).isoformat(),
-                                    "coupon_rate": round(coupon + 0.5, 2)}])
+                step = json.dumps(
+                    [
+                        {
+                            "from_date": add_months(issue, months // 2).isoformat(),
+                            "coupon_rate": round(coupon + 0.5, 2),
+                        }
+                    ]
+                )
             size = float(np.exp(rng.normal(g["issue_size_cr"]["log_mean"], g["issue_size_cr"]["log_sigma"])))
-            rows.append({
-                "isin": f"INE{b:08X}{b % 10}", "issuer_id": iss.issuer_id, "issue_date": issue,
-                "maturity_date": maturity, "first_coupon_date": None, "coupon_rate": coupon, "coupon_freq": freq,
-                "day_count": "ACT365F" if zero else dc, "bdc": "FOLLOWING", "face_value": 100.0,
-                "issue_size_cr": round(size, 2), "amortization": amort, "step_schedule": step,
-                "seniority": str(_choice(rng, g["seniority_mix"], 1)[0]),
-                "has_call": bool(rng.random() < float(ic["callable_share"])), "has_put": False,
-                "is_perpetual": False, "is_floating": False, "record_days": 0,
-            })
+            rows.append(
+                {
+                    "isin": f"INE{b:08X}{b % 10}",
+                    "issuer_id": iss.issuer_id,
+                    "issue_date": issue,
+                    "maturity_date": maturity,
+                    "first_coupon_date": None,
+                    "coupon_rate": coupon,
+                    "coupon_freq": freq,
+                    "day_count": "ACT365F" if zero else dc,
+                    "bdc": "FOLLOWING",
+                    "face_value": 100.0,
+                    "issue_size_cr": round(size, 2),
+                    "amortization": amort,
+                    "step_schedule": step,
+                    "seniority": str(_choice(rng, g["seniority_mix"], 1)[0]),
+                    "has_call": bool(rng.random() < float(ic["callable_share"])),
+                    "has_put": False,
+                    "is_perpetual": False,
+                    "is_floating": False,
+                    "record_days": 0,
+                }
+            )
             b += 1
     bonds = pd.DataFrame(rows)
     alive = (bonds["maturity_date"] > start + timedelta(days=7)) & (bonds["issue_date"] < end)
@@ -165,9 +201,21 @@ def generate_market(cfg: Config, seed: int | None = None) -> GeneratedMarket:
     true_spreads, stress = gen_spreads(g, issuers, path, bonds, days, child_rng(seed, "spreads"))
     trades = gen_trades(g, issuers, path, bonds, days, true_spreads, betas, cal, child_rng(seed, "trades"))
     meta = {
-        "seed": seed, "config_hash": cfg.hash, "start": days[0].isoformat(), "end": days[-1].isoformat(),
-        "n_days": len(days), "stress_start": stress[0].isoformat(), "stress_end": stress[1].isoformat(),
-        "rows": {"issuers": len(issuers), "bonds": len(bonds), "curves": len(curves),
-                 "true_spreads": len(true_spreads), "trades": len(trades)},
+        "seed": seed,
+        "config_hash": cfg.hash,
+        "start": days[0].isoformat(),
+        "end": days[-1].isoformat(),
+        "n_days": len(days),
+        "stress_start": stress[0].isoformat(),
+        "stress_end": stress[1].isoformat(),
+        "rows": {
+            "issuers": len(issuers),
+            "bonds": len(bonds),
+            "curves": len(curves),
+            "true_spreads": len(true_spreads),
+            "trades": len(trades),
+        },
     }
-    return GeneratedMarket(issuers[["issuer_id", "sector", "rating_history"]], bonds, curves, true_spreads, trades, meta)
+    return GeneratedMarket(
+        issuers[["issuer_id", "sector", "rating_history"]], bonds, curves, true_spreads, trades, meta
+    )

@@ -25,8 +25,14 @@ def test_large_batch_vector_matches_scalar() -> None:
         freq = int(rng.choice([0, 1, 2, 4, 12]))
         issue = date(2018, 1, 1) + timedelta(days=int(rng.integers(0, 2000)))
         mat = issue + timedelta(days=int(rng.integers(400, 30 * 365)))
-        spec = BondSpec(f"INE{i:08d}1", issue, mat, 0.0 if freq == 0 else float(rng.uniform(0, 0.15)), freq,
-                        dcs[i % len(dcs)])
+        spec = BondSpec(
+            f"INE{i:08d}1",
+            issue,
+            mat,
+            0.0 if freq == 0 else float(rng.uniform(0, 0.15)),
+            freq,
+            dcs[i % len(dcs)],
+        )
         cfs = build_cashflows(spec, cal)
         settle = issue + timedelta(days=int(rng.integers(0, (mat - issue).days)))
         specs.append((spec, cfs))

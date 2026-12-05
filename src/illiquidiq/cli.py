@@ -17,7 +17,9 @@ from illiquidiq.models.registry import BundleMismatch, load_bundle
 from illiquidiq.pipeline import holidays, run_all, stage_evaluate, stage_generate, stage_train, summary_table
 from illiquidiq.utils.timing import Timings
 
-app = typer.Typer(add_completion=False, no_args_is_help=True, help="IlliquidIQ: illiquid bond valuation engine.")
+app = typer.Typer(
+    add_completion=False, no_args_is_help=True, help="IlliquidIQ: illiquid bond valuation engine."
+)
 
 CONFIG = typer.Option(Path("configs/fast.yaml"), "--config", "-c", help="YAML config file.")
 DATA = typer.Option(Path("data/generated"), "--data", "-d", help="Directory with input tables.")
@@ -39,6 +41,7 @@ def _writable(path: Path) -> Path:
 
 def _guard(fn):  # type: ignore[no-untyped-def]
     """Map known failures to clean exit codes without stack traces (EC-01, EC-56)."""
+
     def run(*args, **kwargs):  # type: ignore[no-untyped-def]
         try:
             return fn(*args, **kwargs)
@@ -51,6 +54,7 @@ def _guard(fn):  # type: ignore[no-untyped-def]
         except FileNotFoundError as exc:
             typer.echo(f"MISSING_INPUT: {exc}", err=True)
             raise typer.Exit(code=2) from exc
+
     run.__name__, run.__doc__ = fn.__name__, fn.__doc__
     run.__wrapped__ = fn  # type: ignore[attr-defined]
     return run
@@ -66,7 +70,9 @@ def generate(config: Path = CONFIG, out: Path = typer.Option(Path("data/generate
 
 @app.command()
 @_guard
-def train(config: Path = CONFIG, data: Path = DATA, out: Path = typer.Option(Path("out/models"), "--out")) -> None:
+def train(
+    config: Path = CONFIG, data: Path = DATA, out: Path = typer.Option(Path("out/models"), "--out")
+) -> None:
     """Fit baselines, quantile models and conformal calibrators; save a model bundle."""
     cfg = load_config(config)
     market = load_market(data, holidays(cfg))
@@ -76,9 +82,13 @@ def train(config: Path = CONFIG, data: Path = DATA, out: Path = typer.Option(Pat
 
 @app.command()
 @_guard
-def value(config: Path = CONFIG, data: Path = DATA, model: Path = MODEL,
-          as_of: str = typer.Option(..., "--as-of", help="Valuation date, YYYY-MM-DD."),
-          out: Path = typer.Option(Path("out/valuations_asof.parquet"), "--out")) -> None:
+def value(
+    config: Path = CONFIG,
+    data: Path = DATA,
+    model: Path = MODEL,
+    as_of: str = typer.Option(..., "--as-of", help="Valuation date, YYYY-MM-DD."),
+    out: Path = typer.Option(Path("out/valuations_asof.parquet"), "--out"),
+) -> None:
     """Value every bond in the data on one date."""
     cfg = load_config(config)
     market = load_market(data, holidays(cfg))
@@ -92,8 +102,12 @@ def value(config: Path = CONFIG, data: Path = DATA, model: Path = MODEL,
 
 @app.command()
 @_guard
-def evaluate(config: Path = CONFIG, data: Path = DATA, model: Path = MODEL,
-             out: Path = typer.Option(Path("out"), "--out")) -> None:
+def evaluate(
+    config: Path = CONFIG,
+    data: Path = DATA,
+    model: Path = MODEL,
+    out: Path = typer.Option(Path("out"), "--out"),
+) -> None:
     """Backtest a saved bundle and write metrics, plots and the report."""
     from illiquidiq.data.splits import make_splits
 
@@ -106,9 +120,11 @@ def evaluate(config: Path = CONFIG, data: Path = DATA, model: Path = MODEL,
 
 @app.command("run-all")
 @_guard
-def run_all_cmd(config: Path = CONFIG, out: Path = typer.Option(Path("out"), "--out"),
-                data: Path = typer.Option(None, "--data", help="Where generated data goes (default <out>/data).")
-                ) -> None:
+def run_all_cmd(
+    config: Path = CONFIG,
+    out: Path = typer.Option(Path("out"), "--out"),
+    data: Path = typer.Option(None, "--data", help="Where generated data goes (default <out>/data)."),
+) -> None:
     """Generate -> validate -> features -> train -> calibrate -> value -> evaluate -> report."""
     cfg = load_config(config)
     out = _writable(out)
@@ -118,8 +134,13 @@ def run_all_cmd(config: Path = CONFIG, out: Path = typer.Option(Path("out"), "--
 
 @app.command()
 @_guard
-def price(isin: str = typer.Option(..., "--isin"), yield_pct: float = typer.Option(..., "--yield"),
-          settle: str = typer.Option(..., "--settle"), data: Path = DATA, config: Path = CONFIG) -> None:
+def price(
+    isin: str = typer.Option(..., "--isin"),
+    yield_pct: float = typer.Option(..., "--yield"),
+    settle: str = typer.Option(..., "--settle"),
+    data: Path = DATA,
+    config: Path = CONFIG,
+) -> None:
     """Pricing-core demo: price one bond from the data at a given yield (%)."""
     cfg = load_config(config)
     market = load_market(data, holidays(cfg))
@@ -132,10 +153,12 @@ def price(isin: str = typer.Option(..., "--isin"), yield_pct: float = typer.Opti
     acc = accrued_interest(spec, cfs, sd)
     r = risk_measures(spec, cfs, sd, y)
     sched = ", ".join(u.isoformat() for u, _ in coupon_dates(spec, market.calendar)[:4])
-    typer.echo(f"{isin}  {spec.day_count.value}  freq={spec.coupon_freq}  coupon={spec.coupon_rate:.4%}  "
-               f"maturity={spec.maturity_date}\n  schedule head: {sched} ...\n  clean={clean:.6f}  "
-               f"accrued={acc:.6f}  dirty={clean + acc:.6f}\n  macaulay={r.macaulay:.6f}  "
-               f"modified={r.modified:.6f}  convexity={r.convexity:.6f}  dv01={r.dv01:.6f}")
+    typer.echo(
+        f"{isin}  {spec.day_count.value}  freq={spec.coupon_freq}  coupon={spec.coupon_rate:.4%}  "
+        f"maturity={spec.maturity_date}\n  schedule head: {sched} ...\n  clean={clean:.6f}  "
+        f"accrued={acc:.6f}  dirty={clean + acc:.6f}\n  macaulay={r.macaulay:.6f}  "
+        f"modified={r.modified:.6f}  convexity={r.convexity:.6f}  dv01={r.dv01:.6f}"
+    )
 
 
 def main() -> None:  # pragma: no cover

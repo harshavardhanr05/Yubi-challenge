@@ -10,8 +10,12 @@ from illiquidiq.data.market import MarketData
 from illiquidiq.data.splits import Splits
 
 
-def trade_grid(clean: pd.DataFrame, issuers: frozenset[str], start: pd.Timestamp | None = None,
-               end: pd.Timestamp | None = None) -> pd.DataFrame:
+def trade_grid(
+    clean: pd.DataFrame,
+    issuers: frozenset[str],
+    start: pd.Timestamp | None = None,
+    end: pd.Timestamp | None = None,
+) -> pd.DataFrame:
     """One row per cleaned trade day of the given issuers in [start, end); target = VWAP spread."""
     m = clean["issuer_id"].isin(issuers)
     if start is not None:
@@ -19,7 +23,8 @@ def trade_grid(clean: pd.DataFrame, issuers: frozenset[str], start: pd.Timestamp
     if end is not None:
         m &= clean["date"] < end
     out = clean.loc[m, ["isin", "date", "spread_bps", "sample_weight", "volume_cr"]].rename(
-        columns={"date": "as_of", "spread_bps": "y_trade", "sample_weight": "weight"})
+        columns={"date": "as_of", "spread_bps": "y_trade", "sample_weight": "weight"}
+    )
     return out.sort_values(["as_of", "isin"], kind="stable").reset_index(drop=True)
 
 
@@ -42,10 +47,12 @@ def test_grid(market: MarketData, clean: pd.DataFrame, splits: Splits, cfg: Conf
     dates = eval_dates(market, splits.cut_date, int(cfg.runtime["eval_stride"]))
     bonds = market.bonds[market.bonds["issuer_id"].isin(splits.test_issuers)]
     live = bonds[(bonds["maturity_date"] > splits.cut_date) & (bonds["issue_date"] <= splits.end)]
-    stride = pd.DataFrame({
-        "isin": np.repeat(live["isin"].to_numpy(), len(dates)),
-        "as_of": np.tile(pd.to_datetime(dates).astype("datetime64[ns]"), len(live)),
-    })
+    stride = pd.DataFrame(
+        {
+            "isin": np.repeat(live["isin"].to_numpy(), len(dates)),
+            "as_of": np.tile(pd.to_datetime(dates).astype("datetime64[ns]"), len(live)),
+        }
+    )
     stride["on_stride"] = True
     grid = trades.merge(stride, on=["isin", "as_of"], how="outer")
     grid["on_stride"] = grid["on_stride"].fillna(False).astype(bool)

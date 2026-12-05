@@ -32,11 +32,36 @@ from illiquidiq.features.index import MARKET_BUCKET, bucket_spread_index
 from illiquidiq.features.trades_clean import clean_trades
 
 FEATURES: tuple[str, ...] = (
-    "rating_num", "sector", "seniority", "tenor_rem", "coupon", "log_issue_size", "age", "freq",
-    "curve_yield", "curve_slope_2_10", "own_last_spread_adj", "own_days_since", "own_trade_count_90d",
-    "own_mean_adj", "issuer_last_spread_adj", "issuer_days_since", "issuer_mean_adj", "comp_median", "comp_iqr",
-    "comp_count", "index_level", "index_change_5d", "index_age_days", "mkt_level", "mkt_change_5d",
-    "rating_changed_since_trade", "d_own_mean", "d_issuer", "d_comp", "d_index",
+    "rating_num",
+    "sector",
+    "seniority",
+    "tenor_rem",
+    "coupon",
+    "log_issue_size",
+    "age",
+    "freq",
+    "curve_yield",
+    "curve_slope_2_10",
+    "own_last_spread_adj",
+    "own_days_since",
+    "own_trade_count_90d",
+    "own_mean_adj",
+    "issuer_last_spread_adj",
+    "issuer_days_since",
+    "issuer_mean_adj",
+    "comp_median",
+    "comp_iqr",
+    "comp_count",
+    "index_level",
+    "index_change_5d",
+    "index_age_days",
+    "mkt_level",
+    "mkt_change_5d",
+    "rating_changed_since_trade",
+    "d_own_mean",
+    "d_issuer",
+    "d_comp",
+    "d_index",
 )
 CATEGORICAL: tuple[str, ...] = ("sector", "seniority")
 
@@ -82,7 +107,9 @@ def _static(market: MarketData, g: pd.DataFrame, fc: dict[str, Any]) -> pd.DataF
     out["coupon"] = rows["coupon_rate"].to_numpy(dtype=float)
     out["freq"] = rows["coupon_freq"].to_numpy(dtype=float)
     out["log_issue_size"] = np.log(rows["issue_size_cr"].to_numpy(dtype=float))
-    out["tenor_rem"] = years_between(g["as_of"], rows["maturity_date"].reset_index(drop=True).set_axis(g.index))
+    out["tenor_rem"] = years_between(
+        g["as_of"], rows["maturity_date"].reset_index(drop=True).set_axis(g.index)
+    )
     out["age"] = years_between(rows["issue_date"].reset_index(drop=True).set_axis(g.index), g["as_of"])
     out["seniority"] = rows["seniority"].map(SENIORITY_CODE).to_numpy(dtype=float)
     out["has_option"] = (rows["has_call"].astype(bool) | rows["has_put"].astype(bool)).to_numpy()
@@ -100,8 +127,13 @@ def build_features(market: MarketData, grid: pd.DataFrame, cfg: Config) -> pd.Da
     g = grid[["isin", "as_of"]].copy()
     g["as_of"] = pd.to_datetime(g["as_of"]).astype("datetime64[ns]")
     f = pd.concat([g, _static(market, g, fc)], axis=1)
-    rat = asof_strict(f[["issuer_id", "as_of"]], market.ratings_long().rename(columns={"date": "rating_date"}),
-                      left_on="as_of", right_on="rating_date", by="issuer_id")
+    rat = asof_strict(
+        f[["issuer_id", "as_of"]],
+        market.ratings_long().rename(columns={"date": "rating_date"}),
+        left_on="as_of",
+        right_on="rating_date",
+        by="issuer_id",
+    )
     f["rating"] = rat["rating"].fillna("NR").to_numpy()
     f["rating_num"] = f["rating"].map(RATING_NUM).astype(float)
     f["rating_band"] = rating_band(f["rating"], fc).to_numpy()
@@ -109,8 +141,13 @@ def build_features(market: MarketData, grid: pd.DataFrame, cfg: Config) -> pd.Da
     f["curve_yield"], f["curve_slope_2_10"] = _curve_features(market, f["as_of"], f["tenor_rem"].to_numpy())
     idx = ctx["index"]
     f["bucket"] = bucket_key(f, list(fc["index_keys"]))
-    now = asof_strict(f[["bucket", "as_of"]], idx.rename(columns={"date": "idx_date"}), left_on="as_of",
-                      right_on="idx_date", by="bucket")
+    now = asof_strict(
+        f[["bucket", "as_of"]],
+        idx.rename(columns={"date": "idx_date"}),
+        left_on="as_of",
+        right_on="idx_date",
+        by="bucket",
+    )
     f["index_level"], f["index_change_5d"] = now["index_level"], now["index_change_5d"]
     f["index_age_days"] = now["index_age_days"]
     mk = idx[idx["bucket"] == MARKET_BUCKET].rename(columns={"date": "idx_date"})
@@ -125,8 +162,9 @@ def build_features(market: MarketData, grid: pd.DataFrame, cfg: Config) -> pd.Da
     f["own_mean_adj"] = f["own_resid_mean"] + f["index_level"]
     f["issuer_last_spread_adj"] = f["issuer_last_resid"] + f["index_level"]
     f["issuer_mean_adj"] = f["issuer_resid_mean"] + f["index_level"]
-    f["rating_changed_since_trade"] = (f["own_last_rating"].notna()
-                                       & (f["own_last_rating"] != f["rating_num"])).astype(float)
+    f["rating_changed_since_trade"] = (
+        f["own_last_rating"].notna() & (f["own_last_rating"] != f["rating_num"])
+    ).astype(float)
     f["comp_bucket"] = f["rating_band"] + "|" + f["sector_group"] + "|" + f["tenor_bucket"].astype(str)
     f = pd.concat([f, comparables(clean, f, cfg)], axis=1)
     anchor = f["own_last_spread_adj"].copy()

@@ -11,7 +11,9 @@ from illiquidiq.features.common import bucket_key
 MARKET_BUCKET = "__ALL__"
 
 
-def _rolling_median(dates: np.ndarray, values: np.ndarray, days: np.ndarray, window: np.timedelta64) -> np.ndarray:
+def _rolling_median(
+    dates: np.ndarray, values: np.ndarray, days: np.ndarray, window: np.timedelta64
+) -> np.ndarray:
     """Median of values with date in (d - window, d] for each d; NaN when the window is empty."""
     order = np.argsort(dates, kind="stable")
     dates, values = dates[order], values[order]
@@ -45,10 +47,16 @@ def bucket_spread_index(clean: pd.DataFrame, cfg: Config, days: np.ndarray) -> p
         s = pd.Series(level, index=days)
         day_s = pd.Series(pd.to_datetime(days))
         last_obs = day_s.where(~np.isnan(level)).ffill()
-        frames.append(pd.DataFrame({
-            "date": days, "bucket": b, "index_level": s.ffill().to_numpy(),
-            "index_age_days": (day_s - last_obs).dt.days.to_numpy(dtype=float),
-        }))
+        frames.append(
+            pd.DataFrame(
+                {
+                    "date": days,
+                    "bucket": b,
+                    "index_level": s.ffill().to_numpy(),
+                    "index_age_days": (day_s - last_obs).dt.days.to_numpy(dtype=float),
+                }
+            )
+        )
     out = pd.concat(frames, ignore_index=True)
     lagged = out.groupby("bucket")["index_level"].shift(5)
     out["index_change_5d"] = (out["index_level"] - lagged).fillna(0.0)

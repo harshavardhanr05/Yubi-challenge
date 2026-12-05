@@ -44,7 +44,9 @@ def _round_for_export(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def write_parquet(df: pd.DataFrame, path: Path, *, sort_by: list[str] | None = None, round_values: bool = True) -> None:
+def write_parquet(
+    df: pd.DataFrame, path: Path, *, sort_by: list[str] | None = None, round_values: bool = True
+) -> None:
     """Deterministic Parquet: stable column order, sorted rows, no index, fixed writer options."""
     path.parent.mkdir(parents=True, exist_ok=True)
     out = _round_for_export(df) if round_values else df
@@ -70,9 +72,18 @@ def _to_datetime(df: pd.DataFrame, cols: tuple[str, ...]) -> pd.DataFrame:
     return df
 
 
-def _reject(df: pd.DataFrame, mask: pd.Series, table: str, key: str, code: RejectCode, detail: str) -> pd.DataFrame:
-    return pd.DataFrame({"table": table, "row": df.index[mask], "key": df.loc[mask, key].astype(str) if key else "",
-                         "code": code.value, "detail": detail})
+def _reject(
+    df: pd.DataFrame, mask: pd.Series, table: str, key: str, code: RejectCode, detail: str
+) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "table": table,
+            "row": df.index[mask],
+            "key": df.loc[mask, key].astype(str) if key else "",
+            "code": code.value,
+            "detail": detail,
+        }
+    )
 
 
 def _check_curves(curves: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -80,8 +91,15 @@ def _check_curves(curves: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     counts = curves.groupby("date")["tenor_years"].agg(["count", "nunique"])
     bad_dates = counts.index[(counts["count"] < 4) | (counts["count"] != counts["nunique"])]
     mask = curves["date"].isin(bad_dates)
-    rej = pd.DataFrame({"table": "curves", "row": curves.index[mask], "key": curves.loc[mask, "date"].astype(str),
-                        "code": RejectCode.RANGE_VIOLATION.value, "detail": "fewer than 4 distinct tenors on date"})
+    rej = pd.DataFrame(
+        {
+            "table": "curves",
+            "row": curves.index[mask],
+            "key": curves.loc[mask, "date"].astype(str),
+            "code": RejectCode.RANGE_VIOLATION.value,
+            "detail": "fewer than 4 distinct tenors on date",
+        }
+    )
     return curves[~mask], rej
 
 
@@ -97,13 +115,18 @@ def validate_market(raw: dict[str, pd.DataFrame], holidays: tuple[date, ...] = (
     r_orphan_b = _reject(bonds, orphan_b, "bonds", "isin", RejectCode.ORPHAN_REFERENCE, "issuer not found")
     bonds = bonds[~orphan_b]
     orphan_t = ~trades["isin"].isin(bonds["isin"])
-    r_orphan_t = _reject(trades, orphan_t, "trades", "trade_id", RejectCode.ORPHAN_REFERENCE, "isin not found")
+    r_orphan_t = _reject(
+        trades, orphan_t, "trades", "trade_id", RejectCode.ORPHAN_REFERENCE, "isin not found"
+    )
     trades = trades[~orphan_t]
     curves = _to_datetime(curves, DATE_COLS["curves"])
     curves, r_curve_dates = _check_curves(curves)
     parts = [r for r in (r_iss, r_bonds, r_orphan_b, r_curves, r_curve_dates, r_trades, r_orphan_t) if len(r)]
-    rejections = (pd.concat(parts, ignore_index=True) if parts
-                  else pd.DataFrame(columns=["table", "row", "key", "code", "detail"]))
+    rejections = (
+        pd.concat(parts, ignore_index=True)
+        if parts
+        else pd.DataFrame(columns=["table", "row", "key", "code", "detail"])
+    )
     counts: dict[str, Any] = {}
     for name, acc in (("issuers", issuers), ("bonds", bonds), ("curves", curves), ("trades", trades)):
         n_rej = int((rejections["table"] == name).sum()) if len(rejections) else 0
@@ -144,8 +167,13 @@ def write_market(gm: Any, out: Path) -> dict[str, str]:
     """Write a GeneratedMarket's tables as Parquet plus ``meta.json``."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    keys = {"issuers": ["issuer_id"], "bonds": ["isin"], "curves": ["date", "tenor_years"],
-            "true_spreads": ["isin", "date"], "trades": ["trade_id"]}
+    keys = {
+        "issuers": ["issuer_id"],
+        "bonds": ["isin"],
+        "curves": ["date", "tenor_years"],
+        "true_spreads": ["isin", "date"],
+        "trades": ["trade_id"],
+    }
     paths = {}
     for name, sort in keys.items():
         df = getattr(gm, name).copy()

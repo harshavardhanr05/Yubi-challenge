@@ -19,8 +19,12 @@ CAL = Calendar()
 
 def _bullet(**kw: object) -> BondSpec:
     base: dict[str, object] = dict(
-        isin="INE000000001", issue_date=date(2024, 3, 15), maturity_date=date(2029, 3, 15),
-        coupon_rate=0.09, coupon_freq=2, day_count=DayCount.ACTACT_ICMA,
+        isin="INE000000001",
+        issue_date=date(2024, 3, 15),
+        maturity_date=date(2029, 3, 15),
+        coupon_rate=0.09,
+        coupon_freq=2,
+        day_count=DayCount.ACTACT_ICMA,
     )
     base.update(kw)
     return BondSpec(**base)  # type: ignore[arg-type]

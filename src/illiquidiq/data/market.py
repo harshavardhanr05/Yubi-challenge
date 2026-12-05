@@ -10,7 +10,16 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from illiquidiq.core import BDC, BondSpec, Calendar, CashFlow, CurveBook, DayCount, InterpolatedCurve, build_cashflows
+from illiquidiq.core import (
+    BDC,
+    BondSpec,
+    Calendar,
+    CashFlow,
+    CurveBook,
+    DayCount,
+    InterpolatedCurve,
+    build_cashflows,
+)
 
 
 def _d(v: Any) -> date:
@@ -31,9 +40,15 @@ def _json_list(v: Any) -> list[dict[str, Any]]:
 
 def bond_spec_from_row(row: dict[str, Any]) -> BondSpec:
     """Schema row (coupon in % p.a.) -> core ``BondSpec`` (decimal rates, fractions of face)."""
-    amort = tuple(sorted((_d(a["date"]), float(a["pct_of_face"]) / 100.0) for a in _json_list(row.get("amortization"))))
-    step = tuple(sorted((_d(s["from_date"]), float(s["coupon_rate"]) / 100.0)
-                        for s in _json_list(row.get("step_schedule"))))
+    amort = tuple(
+        sorted((_d(a["date"]), float(a["pct_of_face"]) / 100.0) for a in _json_list(row.get("amortization")))
+    )
+    step = tuple(
+        sorted(
+            (_d(s["from_date"]), float(s["coupon_rate"]) / 100.0)
+            for s in _json_list(row.get("step_schedule"))
+        )
+    )
     fc = row.get("first_coupon_date")
     return BondSpec(
         isin=str(row["isin"]),
@@ -43,7 +58,9 @@ def bond_spec_from_row(row: dict[str, Any]) -> BondSpec:
         coupon_freq=int(row["coupon_freq"]),
         day_count=DayCount(str(row["day_count"])),
         face=float(row.get("face_value", 100.0) or 100.0),
-        first_coupon_date=None if fc is None or fc is pd.NaT or (isinstance(fc, float) and np.isnan(fc)) else _d(fc),
+        first_coupon_date=None
+        if fc is None or fc is pd.NaT or (isinstance(fc, float) and np.isnan(fc))
+        else _d(fc),
         pay_bdc=BDC(str(row.get("bdc") or "FOLLOWING")),
         amortization=amort,
         step_schedule=step,
@@ -73,7 +90,9 @@ class MarketData:
 
     def specs(self) -> dict[str, BondSpec]:
         if "specs" not in self.cache:
-            self.cache["specs"] = {r["isin"]: bond_spec_from_row(r) for r in self.bonds.to_dict(orient="records")}
+            self.cache["specs"] = {
+                r["isin"]: bond_spec_from_row(r) for r in self.bonds.to_dict(orient="records")
+            }
         specs: dict[str, BondSpec] = self.cache["specs"]
         return specs
 
@@ -89,8 +108,9 @@ class MarketData:
             book: dict[date, InterpolatedCurve] = {}
             for d, grp in self.curves.groupby("date", sort=True):
                 g = grp.sort_values("tenor_years")
-                book[pd.Timestamp(d).date()] = InterpolatedCurve(g["tenor_years"].to_numpy(),
-                                                                 g["yield_pct"].to_numpy() / 100.0)
+                book[pd.Timestamp(d).date()] = InterpolatedCurve(
+                    g["tenor_years"].to_numpy(), g["yield_pct"].to_numpy() / 100.0
+                )
             self.cache["curve_book"] = CurveBook(book)
         cb: CurveBook = self.cache["curve_book"]
         return cb
@@ -98,10 +118,15 @@ class MarketData:
     def ratings_long(self) -> pd.DataFrame:
         """Rating history as rows ``(issuer_id, date, rating)`` sorted by date."""
         if "ratings_long" not in self.cache:
-            rows = [(r["issuer_id"], pd.Timestamp(h["date"]), h["rating"])
-                    for r in self.issuers.to_dict(orient="records") for h in _json_list(r["rating_history"])]
+            rows = [
+                (r["issuer_id"], pd.Timestamp(h["date"]), h["rating"])
+                for r in self.issuers.to_dict(orient="records")
+                for h in _json_list(r["rating_history"])
+            ]
             df = pd.DataFrame(rows, columns=["issuer_id", "date", "rating"])
             df["date"] = pd.to_datetime(df["date"]).astype("datetime64[ns]")
-            self.cache["ratings_long"] = df.sort_values(["date", "issuer_id"], kind="stable").reset_index(drop=True)
+            self.cache["ratings_long"] = df.sort_values(["date", "issuer_id"], kind="stable").reset_index(
+                drop=True
+            )
         rl: pd.DataFrame = self.cache["ratings_long"]
         return rl

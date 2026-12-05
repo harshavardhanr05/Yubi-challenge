@@ -65,8 +65,9 @@ def _frame(r: ValuationResult, grid: pd.DataFrame, bundle: ModelBundle, cfg: Con
         df[f"static_lo_{name}"], df[f"static_hi_{name}"] = r.static[name]
         df[f"aci_lo_{name}"], df[f"aci_hi_{name}"] = v[f"spread_lo_{name}"], v[f"spread_hi_{name}"]
         lo_c, hi_c = level_columns(alpha, qs)
-        plo, phi, _ = bundle.extra["pooled"][f"{alpha:.2f}"].interval(r.quantiles[:, lo_c], r.quantiles[:, hi_c],
-                                                                     None, center=df["spread_bps"].to_numpy())
+        plo, phi, _ = bundle.extra["pooled"][f"{alpha:.2f}"].interval(
+            r.quantiles[:, lo_c], r.quantiles[:, hi_c], None, center=df["spread_bps"].to_numpy()
+        )
         df[f"pooled_lo_{name}"] = np.minimum(plo, df["spread_bps"])
         df[f"pooled_hi_{name}"] = np.maximum(phi, df["spread_bps"])
     return df
@@ -75,15 +76,26 @@ def _frame(r: ValuationResult, grid: pd.DataFrame, bundle: ModelBundle, cfg: Con
 def _rolling(rows: pd.DataFrame, window: int) -> pd.DataFrame:
     t = rows[(rows["period"] != "pre_cut") & rows["y_trade"].notna()]
     y = t["y_trade"]
-    daily = pd.DataFrame({
-        "as_of": t["as_of"],
-        "static": ((y >= t["static_lo_90"]) & (y <= t["static_hi_90"])).astype(float),
-        "aci": ((y >= t["aci_lo_90"]) & (y <= t["aci_hi_90"])).astype(float),
-    }).groupby("as_of").agg(static=("static", "sum"), aci=("aci", "sum"), n=("static", "size"))
+    daily = (
+        pd.DataFrame(
+            {
+                "as_of": t["as_of"],
+                "static": ((y >= t["static_lo_90"]) & (y <= t["static_hi_90"])).astype(float),
+                "aci": ((y >= t["aci_lo_90"]) & (y <= t["aci_hi_90"])).astype(float),
+            }
+        )
+        .groupby("as_of")
+        .agg(static=("static", "sum"), aci=("aci", "sum"), n=("static", "size"))
+    )
     roll = daily.rolling(window, min_periods=1).sum()
-    return pd.DataFrame({"as_of": daily.index, "n_day": daily["n"].to_numpy(),
-                         "static_cov": (roll["static"] / roll["n"]).to_numpy(),
-                         "aci_cov": (roll["aci"] / roll["n"]).to_numpy()}).reset_index(drop=True)
+    return pd.DataFrame(
+        {
+            "as_of": daily.index,
+            "n_day": daily["n"].to_numpy(),
+            "static_cov": (roll["static"] / roll["n"]).to_numpy(),
+            "aci_cov": (roll["aci"] / roll["n"]).to_numpy(),
+        }
+    ).reset_index(drop=True)
 
 
 def _gamma_grid(rows: pd.DataFrame, bundle: ModelBundle, cfg: Config) -> list[dict[str, Any]]:
@@ -94,12 +106,28 @@ def _gamma_grid(rows: pd.DataFrame, bundle: ModelBundle, cfg: Config) -> list[di
     ac = cfg.conformal["aci"]
     out = []
     for gamma in [0.0, *ac["gamma_grid"]]:
-        lo, hi, cov, _ = aci_replay(t["as_of"].to_numpy(), q_lo, q_hi, t["group"].to_numpy(), t["y_trade"].to_numpy(),
-                                    bundle.calibrators["0.10"], 0.10, float(gamma), ac["alpha_min"], ac["alpha_max"],
-                                    bool(ac.get("per_observation", True)))
+        lo, hi, cov, _ = aci_replay(
+            t["as_of"].to_numpy(),
+            q_lo,
+            q_hi,
+            t["group"].to_numpy(),
+            t["y_trade"].to_numpy(),
+            bundle.calibrators["0.10"],
+            0.10,
+            float(gamma),
+            ac["alpha_min"],
+            ac["alpha_max"],
+            bool(ac.get("per_observation", True)),
+        )
         shock = (t["period"] == "shock_week").to_numpy()
-        out.append({"gamma": float(gamma), "coverage": float(cov.mean()), "mean_width": float((hi - lo).mean()),
-                    "shock_week_coverage": float(cov[shock].mean()) if shock.any() else None})
+        out.append(
+            {
+                "gamma": float(gamma),
+                "coverage": float(cov.mean()),
+                "mean_width": float((hi - lo).mean()),
+                "shock_week_coverage": float(cov[shock].mean()) if shock.any() else None,
+            }
+        )
     return out
 
 
@@ -124,13 +152,30 @@ def run_backtest(market: MarketData, splits: Splits, bundle: ModelBundle, cfg: C
     true_px = np.full(len(rows), np.nan)
     if has_true.any():
         sub = rows[has_true]
-        true_px[has_true] = price_rows(market, sub["isin"].to_numpy(), sub["as_of"], sub["settle_date"],
-                                       sub["y_true"].to_numpy()[:, None])["clean"][:, 0]
+        true_px[has_true] = price_rows(
+            market,
+            sub["isin"].to_numpy(),
+            sub["as_of"],
+            sub["settle_date"],
+            sub["y_true"].to_numpy()[:, None],
+        )["clean"][:, 0]
     rows["true_clean_price"] = true_px
-    valuations = pd.concat([r_pre.valuations, r_post.valuations]).sort_values(["isin", "as_of"], kind="stable")
+    valuations = pd.concat([r_pre.valuations, r_post.valuations]).sort_values(
+        ["isin", "as_of"], kind="stable"
+    )
     rejections = pd.concat([r_pre.rejections, r_post.rejections], ignore_index=True)
-    meta.update(cut_date=str(splits.cut_date.date()), eval_stride=int(cfg.runtime["eval_stride"]),
-                n_test_issuers=len(splits.test_issuers), grid_rows=len(pre) + len(post))
-    return BacktestResult(rows, valuations.reset_index(drop=True), rejections,
-                          _rolling(rows, int(cfg.runtime["rolling_window_days"])), r_post.aci_alpha,
-                          _gamma_grid(rows, bundle, cfg), meta)
+    meta.update(
+        cut_date=str(splits.cut_date.date()),
+        eval_stride=int(cfg.runtime["eval_stride"]),
+        n_test_issuers=len(splits.test_issuers),
+        grid_rows=len(pre) + len(post),
+    )
+    return BacktestResult(
+        rows,
+        valuations.reset_index(drop=True),
+        rejections,
+        _rolling(rows, int(cfg.runtime["rolling_window_days"])),
+        r_post.aci_alpha,
+        _gamma_grid(rows, bundle, cfg),
+        meta,
+    )

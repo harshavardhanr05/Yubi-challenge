@@ -2,113 +2,45 @@
 
 from __future__ import annotations
 
-import json
-import math
-import re
-from datetime import date, datetime
-from enum import StrEnum
+from datetime import date
 from typing import Any, ClassVar
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 
+from illiquidiq.data.parsing import (
+    BDCS,
+    DAY_COUNT_ALIASES,
+    ISIN_RE,
+    RATING_ALIASES,
+    RATINGS,
+    SCHEMA_VERSION,
+    SECTORS,
+    SENIORITIES,
+    RejectCode,
+    _fail,
+    _is_missing,
+    _truthy,
+    enum_value,
+    parse_date,
+    parse_float,
+    parse_json_list,
+)
 from illiquidiq.utils.logging import warn
 
-
-class RejectCode(StrEnum):
-    SCHEMA_MISSING_FIELD = "SCHEMA_MISSING_FIELD"
-    SCHEMA_BAD_TYPE = "SCHEMA_BAD_TYPE"
-    DUPLICATE_KEY = "DUPLICATE_KEY"
-    BAD_DATES = "BAD_DATES"
-    RANGE_VIOLATION = "RANGE_VIOLATION"
-    UNKNOWN_ENUM = "UNKNOWN_ENUM"
-    ORPHAN_REFERENCE = "ORPHAN_REFERENCE"
-    AMORTIZATION_SUM = "AMORTIZATION_SUM"
-    OUT_OF_SCOPE_INSTRUMENT = "OUT_OF_SCOPE_INSTRUMENT"
-    MATURED = "MATURED"
-    NOT_YET_ISSUED = "NOT_YET_ISSUED"
-    PRICE_YIELD_MISMATCH = "PRICE_YIELD_MISMATCH"
-
-
-RATINGS: tuple[str, ...] = ("AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB", "BBB-", "BB_AND_BELOW", "NR")
-SECTORS: tuple[str, ...] = ("NBFC", "BANK", "PSU", "INFRA", "REALTY", "MANUFACTURING", "POWER", "MFI", "OTHER")
-SENIORITIES: tuple[str, ...] = ("SENIOR_SECURED", "SENIOR_UNSECURED", "SUBORDINATED")
-BDCS: tuple[str, ...] = ("FOLLOWING", "MOD_FOLLOWING", "PRECEDING", "UNADJUSTED")
-DAY_COUNT_ALIASES: dict[str, str] = {
-    "ACT365F": "ACT365F", "ACT/365F": "ACT365F", "ACT/365": "ACT365F", "A/365F": "ACT365F", "ACT365": "ACT365F",
-    "ACTUAL/365 FIXED": "ACT365F", "ACTACT_ICMA": "ACTACT_ICMA", "ACT/ACT ICMA": "ACTACT_ICMA",
-    "ACT/ACT ISMA": "ACTACT_ICMA", "ACTACT_ISDA": "ACTACT_ISDA", "ACT/ACT ISDA": "ACTACT_ISDA", "30_360": "30_360",
-    "30/360": "30_360", "30/360 BOND BASIS": "30_360", "BOND BASIS": "30_360", "30E_360": "30E_360",
-    "30E/360": "30E_360", "EUROBOND BASIS": "30E_360",
-}
-RATING_ALIASES: dict[str, str] = {r: r for r in RATINGS} | {
-    "BB+": "BB_AND_BELOW", "BB": "BB_AND_BELOW", "BB-": "BB_AND_BELOW", "B": "BB_AND_BELOW", "C": "BB_AND_BELOW",
-    "D": "BB_AND_BELOW", "UNRATED": "NR",
-}
-ISIN_RE = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
-_DMY_RE = re.compile(r"^(\d{2})-(\d{2})-(\d{4})$")
-_ISO_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-SCHEMA_VERSION = "1"
-
-
-def _fail(code: RejectCode, detail: str) -> ValueError:
-    return ValueError(f"{code.value}: {detail}")
-
-
-def parse_float(v: Any) -> Any:
-    """Accept numbers and numeric strings with thousands separators (EC-07)."""
-    if isinstance(v, str):
-        s = v.strip().replace(",", "")
-        try:
-            return float(s)
-        except ValueError as exc:
-            raise _fail(RejectCode.SCHEMA_BAD_TYPE, f"not a number: {v!r}") from exc
-    return v
-
-
-def parse_date(v: Any) -> Any:
-    """ISO ``YYYY-MM-DD`` or ``DD-MM-YYYY`` only; anything else is rejected (EC-08)."""
-    if isinstance(v, datetime | pd.Timestamp):
-        return v.date()
-    if isinstance(v, date):
-        return v
-    if isinstance(v, str):
-        s = v.strip()
-        try:
-            if _ISO_RE.match(s):
-                return date.fromisoformat(s)
-            m = _DMY_RE.match(s)
-            if m:
-                return date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
-        except ValueError as exc:
-            raise _fail(RejectCode.SCHEMA_BAD_TYPE, f"invalid date {v!r}") from exc
-        raise _fail(RejectCode.SCHEMA_BAD_TYPE, f"ambiguous or unsupported date format {v!r}")
-    raise _fail(RejectCode.SCHEMA_BAD_TYPE, f"not a date: {v!r}")
-
-
-def enum_value(v: Any, allowed: tuple[str, ...] | dict[str, str], what: str) -> str:
-    key = str(v).strip().upper()
-    if isinstance(allowed, dict):
-        if key in allowed:
-            return allowed[key]
-    elif key in allowed:
-        return key
-    raise _fail(RejectCode.UNKNOWN_ENUM, f"unknown {what} {v!r}")
-
-
-def parse_json_list(v: Any) -> list[dict[str, Any]]:
-    if v is None:
-        return []
-    if isinstance(v, str):
-        if not v.strip():
-            return []
-        try:
-            v = json.loads(v)
-        except json.JSONDecodeError as exc:
-            raise _fail(RejectCode.SCHEMA_BAD_TYPE, "invalid JSON list") from exc
-    if not isinstance(v, list) or not all(isinstance(x, dict) for x in v):
-        raise _fail(RejectCode.SCHEMA_BAD_TYPE, "expected a list of objects")
-    return v
+__all__ = [
+    "RATINGS",
+    "SCHEMA_VERSION",
+    "SECTORS",
+    "SENIORITIES",
+    "BondRow",
+    "CurveRow",
+    "IssuerRow",
+    "RejectCode",
+    "TradeRow",
+    "parse_date",
+    "validate_table",
+]
 
 
 class _Row(BaseModel):
@@ -135,8 +67,13 @@ class IssuerRow(_Row):
         items = parse_json_list(v)
         if not items:
             raise _fail(RejectCode.SCHEMA_MISSING_FIELD, "rating_history is empty")
-        out = [{"date": parse_date(i.get("date")), "rating": enum_value(i.get("rating"), RATING_ALIASES, "rating")}
-               for i in items]
+        out = [
+            {
+                "date": parse_date(i.get("date")),
+                "rating": enum_value(i.get("rating"), RATING_ALIASES, "rating"),
+            }
+            for i in items
+        ]
         out.sort(key=lambda x: x["date"])
         return [{"date": i["date"].isoformat(), "rating": i["rating"]} for i in out]
 
@@ -170,9 +107,11 @@ class BondRow(_Row):
         return data
 
     _dates = field_validator("issue_date", "maturity_date", "first_coupon_date", mode="before")(
-        classmethod(lambda cls, v: None if v is None else parse_date(v)))
+        classmethod(lambda cls, v: None if v is None else parse_date(v))
+    )
     _floats = field_validator("coupon_rate", "face_value", "issue_size_cr", "coupon_freq", mode="before")(
-        classmethod(lambda cls, v: parse_float(v)))
+        classmethod(lambda cls, v: parse_float(v))
+    )
 
     @field_validator("isin")
     @classmethod
@@ -239,7 +178,9 @@ class CurveRow(_Row):
     yield_pct: float
 
     _d = field_validator("date", mode="before")(classmethod(lambda cls, v: parse_date(v)))
-    _f = field_validator("tenor_years", "yield_pct", mode="before")(classmethod(lambda cls, v: parse_float(v)))
+    _f = field_validator("tenor_years", "yield_pct", mode="before")(
+        classmethod(lambda cls, v: parse_float(v))
+    )
 
     @model_validator(mode="after")
     def _rules(self) -> CurveRow:
@@ -259,9 +200,12 @@ class TradeRow(_Row):
     yield_pct: float | None = None
     quantity_cr: float
 
-    _d = field_validator("trade_date", "settle_date", mode="before")(classmethod(lambda cls, v: parse_date(v)))
+    _d = field_validator("trade_date", "settle_date", mode="before")(
+        classmethod(lambda cls, v: parse_date(v))
+    )
     _f = field_validator("clean_price", "quantity_cr", "yield_pct", mode="before")(
-        classmethod(lambda cls, v: None if v is None else parse_float(v)))
+        classmethod(lambda cls, v: None if v is None else parse_float(v))
+    )
 
     @model_validator(mode="after")
     def _rules(self) -> TradeRow:
@@ -270,20 +214,6 @@ class TradeRow(_Row):
         if not 0.0 < self.clean_price <= 300.0 or self.quantity_cr <= 0:
             raise _fail(RejectCode.RANGE_VIOLATION, "clean_price outside (0, 300] or quantity <= 0")
         return self
-
-
-def _truthy(v: Any) -> bool:
-    if isinstance(v, str):
-        return v.strip().lower() in ("1", "true", "yes", "y")
-    return bool(v) and not (isinstance(v, float) and math.isnan(v))
-
-
-def _is_missing(v: Any) -> bool:
-    if v is None or v is pd.NaT:
-        return True
-    if isinstance(v, float) and math.isnan(v):
-        return True
-    return isinstance(v, str) and not v.strip()
 
 
 def _code_from(err: ValidationError) -> tuple[RejectCode, str]:
@@ -313,12 +243,21 @@ def validate_table(df: pd.DataFrame, model: type[_Row]) -> tuple[pd.DataFrame, p
             row = model.model_validate(clean)
         except ValidationError as err:
             code, detail = _code_from(err)
-            rejected.append({"table": model.TABLE, "row": i, "key": key, "code": code.value, "detail": detail})
+            rejected.append(
+                {"table": model.TABLE, "row": i, "key": key, "code": code.value, "detail": detail}
+            )
             continue
         if model.KEY:
             if key in seen:
-                rejected.append({"table": model.TABLE, "row": i, "key": key, "code": RejectCode.DUPLICATE_KEY.value,
-                                 "detail": f"repeated {model.KEY}"})
+                rejected.append(
+                    {
+                        "table": model.TABLE,
+                        "row": i,
+                        "key": key,
+                        "code": RejectCode.DUPLICATE_KEY.value,
+                        "detail": f"repeated {model.KEY}",
+                    }
+                )
                 continue
             seen.add(key)
         accepted.append(row.model_dump())

@@ -38,15 +38,28 @@ def environment(cfg: Config) -> dict[str, Any]:
     sha = os.environ.get("ILLIQUIDIQ_GIT_SHA", "")
     if not sha:
         try:
-            sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
-                                 timeout=5, check=False).stdout.strip()
+            sha = subprocess.run(
+                ["git", "rev-parse", "--short", "HEAD"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            ).stdout.strip()
         except OSError:
             sha = ""
     libs = {p: version(p) for p in ("numpy", "pandas", "lightgbm", "scipy", "pyarrow")}
-    return {"illiquidiq": __version__, "git_sha": sha or "unknown", "python": platform.python_version(),
-            "platform": platform.platform(), "machine": platform.machine(), "cpu_count": os.cpu_count(),
-            "seed": cfg.seed, "config": cfg.source, "config_hash": cfg.hash,
-            **{f"lib_{k}": v for k, v in libs.items()}}
+    return {
+        "illiquidiq": __version__,
+        "git_sha": sha or "unknown",
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "cpu_count": os.cpu_count(),
+        "seed": cfg.seed,
+        "config": cfg.source,
+        "config_hash": cfg.hash,
+        **{f"lib_{k}": v for k, v in libs.items()},
+    }
 
 
 def stage_generate(cfg: Config, data_dir: Path) -> dict[str, Any]:
@@ -59,31 +72,42 @@ def stage_train(market: MarketData, cfg: Config, model_dir: Path | None) -> tupl
     splits = make_splits(market, cfg)
     bundle, info = fit_bundle(market, splits, cfg)
     if model_dir is not None:
-        bundle = save_bundle(model_dir, bundle.models, bundle.calibrators, bundle.feature_list, bundle.cfg_hash,
-                             bundle.extra)
+        bundle = save_bundle(
+            model_dir, bundle.models, bundle.calibrators, bundle.feature_list, bundle.cfg_hash, bundle.extra
+        )
     return bundle, splits
 
 
-def stage_evaluate(market: MarketData, bundle: ModelBundle, splits: Any, cfg: Config, out: Path,
-                   timings: Timings) -> dict[str, Any]:
+def stage_evaluate(
+    market: MarketData, bundle: ModelBundle, splits: Any, cfg: Config, out: Path, timings: Timings
+) -> dict[str, Any]:
     with timings.timed("backtest"):
         res = run_backtest(market, splits, bundle, cfg)
     with timings.timed("metrics"):
-        data = {"load": market.cache.get("load_counts", {}),
-                "cleaning": prepare_context(market, cfg)["clean_stats"],
-                "rejections_by_code": pd.concat([market.rejections, res.rejections])["code"].value_counts()
-                .sort_index().to_dict()}
+        data = {
+            "load": market.cache.get("load_counts", {}),
+            "cleaning": prepare_context(market, cfg)["clean_stats"],
+            "rejections_by_code": pd.concat([market.rejections, res.rejections])["code"]
+            .value_counts()
+            .sort_index()
+            .to_dict(),
+        }
         metrics, aux = build_metrics(res, cfg, {**bundle.extra, "version": bundle.version, "data": data})
     with timings.timed("write_outputs"):
         write_parquet(res.valuations, out / "valuations.parquet", sort_by=["isin", "as_of"])
         rej = pd.concat([market.rejections.assign(as_of=pd.NaT), res.rejections], ignore_index=True)
         rej["row"] = rej["row"].astype("int64")
         rej["as_of"] = pd.to_datetime(rej["as_of"]).astype("datetime64[ns]")
-        write_parquet(rej.astype({"key": str, "detail": str, "code": str, "table": str}), out / "rejections.parquet",
-                      sort_by=["table", "row", "code"])
+        write_parquet(
+            rej.astype({"key": str, "detail": str, "code": str, "table": str}),
+            out / "rejections.parquet",
+            sort_by=["table", "row", "code"],
+        )
     with timings.timed("benchmark"):
-        perf = {"pricing": bench_pricing(market),
-                "engine": bench_engine(Valuator(bundle, cfg), market, res.rows[["isin", "as_of"]])}
+        perf = {
+            "pricing": bench_pricing(market),
+            "engine": bench_engine(Valuator(bundle, cfg), market, res.rows[["isin", "as_of"]]),
+        }
     with timings.timed("report"):
         env = environment(cfg)
         write_report(res, metrics, aux, {**timings.as_dict()}, env, out)
@@ -105,7 +129,9 @@ def run_all(cfg: Config, out: Path, data_dir: Path) -> dict[str, Any]:
     metrics = stage_evaluate(market, bundle, splits, cfg, out, timings)
     perf, env = metrics.pop("_perf"), metrics.pop("_env")
     t = timings.as_dict()
-    (out / "timings.json").write_text(json.dumps({**t, "performance": perf, "environment": env}, indent=2) + "\n")
+    (out / "timings.json").write_text(
+        json.dumps({**t, "performance": perf, "environment": env}, indent=2) + "\n"
+    )
     return {"metrics": metrics, "timings": t, "performance": perf}
 
 
@@ -115,11 +141,13 @@ def summary_table(result: dict[str, Any]) -> str:
     ex = m["interval"]["exchangeable_trades"]
     rec = m["calibration_under_shift"]["recovery"]
     lines = [
-        "=" * 64, " IlliquidIQ run summary", "=" * 64,
+        "=" * 64,
+        " IlliquidIQ run summary",
+        "=" * 64,
         f" MAE vs true spread (bps)   GBM {p['gbm']['mae']:7.2f} | last trade {p['carry']['mae']:7.2f}"
         f" | matrix {p['matrix']['mae']:7.2f}",
-        " Coverage, held-out trades  " + " | ".join(
-            f"{n}%: {ex[f'static_{n}']['coverage']:.3f}" for n in ("80", "90", "95")),
+        " Coverage, held-out trades  "
+        + " | ".join(f"{n}%: {ex[f'static_{n}']['coverage']:.3f}" for n in ("80", "90", "95")),
         f" Worst-group gap (90%)      pooled {m['interval']['worst_group_gap_90']['pooled']:.3f} | Mondrian "
         f"{m['interval']['worst_group_gap_90']['mondrian']:.3f}",
         f" Stress recovery (days)     static {rec.get('static', {}).get('days_to_recover')} | ACI "

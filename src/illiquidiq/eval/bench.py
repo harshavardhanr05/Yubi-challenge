@@ -30,12 +30,17 @@ def bench_pricing(market: MarketData, n_bonds: int = 2000, repeats: int = 20) ->
         price_vector(cfm, y)
         lat.append(time.perf_counter() - t0)
     vec = float(np.median(lat))
-    return {"n_bonds": len(states), "scalar_bonds_per_s": len(states) / scalar,
-            "vector_bonds_per_s": len(states) / vec, "vector_speedup": scalar / vec}
+    return {
+        "n_bonds": len(states),
+        "scalar_bonds_per_s": len(states) / scalar,
+        "vector_bonds_per_s": len(states) / vec,
+        "vector_speedup": scalar / vec,
+    }
 
 
-def bench_engine(valuator: Any, market: MarketData, grid: pd.DataFrame, batch: int = 1000,
-                 repeats: int = 5) -> dict[str, Any]:
+def bench_engine(
+    valuator: Any, market: MarketData, grid: pd.DataFrame, batch: int = 1000, repeats: int = 5
+) -> dict[str, Any]:
     """p50/p99 latency of valuing a ``batch``-row grid, end to end (features -> prices -> grade)."""
     rows = grid.head(batch)
     valuator.value(market, rows)  # warm caches (tape cleaning, cash flows)
@@ -45,5 +50,9 @@ def bench_engine(valuator: Any, market: MarketData, grid: pd.DataFrame, batch: i
         valuator.value(market, rows)
         lat.append(time.perf_counter() - t0)
     arr = np.array(lat)
-    return {"batch_rows": len(rows), "p50_s": float(np.percentile(arr, 50)), "p99_s": float(np.percentile(arr, 99)),
-            "valuations_per_s": len(rows) / float(np.median(arr))}
+    return {
+        "batch_rows": len(rows),
+        "p50_s": float(np.percentile(arr, 50)),
+        "p99_s": float(np.percentile(arr, 99)),
+        "valuations_per_s": len(rows) / float(np.median(arr)),
+    }

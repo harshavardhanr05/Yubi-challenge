@@ -10,9 +10,18 @@ import pandas as pd
 from illiquidiq.config import Config
 
 FLAG_ORDER: tuple[str, ...] = (
-    "NO_OWN_HISTORY", "STALE_OWN_TRADE", "NO_ISSUER_HISTORY", "FEW_COMPARABLES", "OOD_FEATURE",
-    "RATING_CHANGED_SINCE_TRADE", "CURVE_STALE", "CURVE_EXTRAPOLATED", "INTERVAL_CAPPED", "GROUP_FALLBACK",
-    "EMBEDDED_OPTION_IGNORED", "DISTRESSED",
+    "NO_OWN_HISTORY",
+    "STALE_OWN_TRADE",
+    "NO_ISSUER_HISTORY",
+    "FEW_COMPARABLES",
+    "OOD_FEATURE",
+    "RATING_CHANGED_SINCE_TRADE",
+    "CURVE_STALE",
+    "CURVE_EXTRAPOLATED",
+    "INTERVAL_CAPPED",
+    "GROUP_FALLBACK",
+    "EMBEDDED_OPTION_IGNORED",
+    "DISTRESSED",
 )
 EVIDENCE_FLAGS = FLAG_ORDER[:4]  # the "first four rows" that block grade A
 HARD_D_FLAGS = ("OOD_FEATURE", "INTERVAL_CAPPED", "DISTRESSED")
@@ -28,8 +37,9 @@ def ood_mask(features: pd.DataFrame, train_ranges: dict[str, Any]) -> np.ndarray
     return m
 
 
-def compute_flags(features: pd.DataFrame, intervals: dict[str, np.ndarray], cfg: Config,
-                  train_ranges: dict[str, Any]) -> pd.Series:
+def compute_flags(
+    features: pd.DataFrame, intervals: dict[str, np.ndarray], cfg: Config, train_ranges: dict[str, Any]
+) -> pd.Series:
     """``intervals`` carries per-row booleans ``capped``, ``fallback``, ``curve_stale``,
     ``curve_extrapolated`` and the point ``spread``. Returns a list of flag codes per row."""
     fl = cfg.flags

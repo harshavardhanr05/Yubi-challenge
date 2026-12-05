@@ -15,8 +15,13 @@ def point_metrics(y: np.ndarray, yhat: np.ndarray) -> dict[str, float]:
     e = e[np.isfinite(e)]
     if e.size == 0:
         return {"n": 0, "mae": math.nan, "rmse": math.nan, "medae": math.nan, "p90_abs_err": math.nan}
-    return {"n": int(e.size), "mae": float(e.mean()), "rmse": float(np.sqrt((e**2).mean())),
-            "medae": float(np.median(e)), "p90_abs_err": float(np.quantile(e, 0.9))}
+    return {
+        "n": int(e.size),
+        "mae": float(e.mean()),
+        "rmse": float(np.sqrt((e**2).mean())),
+        "medae": float(np.median(e)),
+        "p90_abs_err": float(np.quantile(e, 0.9)),
+    }
 
 
 def winkler(y: np.ndarray, lo: np.ndarray, hi: np.ndarray, alpha: float) -> np.ndarray:
@@ -29,12 +34,25 @@ def interval_metrics(y: np.ndarray, lo: np.ndarray, hi: np.ndarray, alpha: float
     y, lo, hi = y[m], lo[m], hi[m]
     n = int(y.size)
     if n == 0:
-        return {"n": 0, "coverage": math.nan, "mean_width": math.nan, "median_width": math.nan, "winkler": math.nan}
+        return {
+            "n": 0,
+            "coverage": math.nan,
+            "mean_width": math.nan,
+            "median_width": math.nan,
+            "winkler": math.nan,
+        }
     cov = float(((y >= lo) & (y <= hi)).mean())
     tol = 3 * math.sqrt(alpha * (1 - alpha) / n)
-    return {"n": n, "coverage": cov, "target": 1 - alpha, "passes": bool(cov >= 1 - alpha - tol),
-            "tolerance": tol, "mean_width": float((hi - lo).mean()), "median_width": float(np.median(hi - lo)),
-            "winkler": float(winkler(y, lo, hi, alpha).mean())}
+    return {
+        "n": n,
+        "coverage": cov,
+        "target": 1 - alpha,
+        "passes": bool(cov >= 1 - alpha - tol),
+        "tolerance": tol,
+        "mean_width": float((hi - lo).mean()),
+        "median_width": float(np.median(hi - lo)),
+        "winkler": float(winkler(y, lo, hi, alpha).mean()),
+    }
 
 
 def pinball(y: np.ndarray, qpred: np.ndarray, qs: tuple[float, ...]) -> float:
@@ -81,8 +99,9 @@ def coverage_by(df: pd.DataFrame, key: str, covered: str = "covered") -> pd.Data
     return pd.DataFrame(rows)
 
 
-def bootstrap_ci(fn: Callable[..., float], *arrays: np.ndarray, blocks: np.ndarray, n: int = 1000,
-                 seed: int = 0) -> tuple[float, float]:
+def bootstrap_ci(
+    fn: Callable[..., float], *arrays: np.ndarray, blocks: np.ndarray, n: int = 1000, seed: int = 0
+) -> tuple[float, float]:
     """95% CI of ``fn(*arrays)`` resampling whole issuer blocks with replacement."""
     rng = np.random.default_rng(seed)
     uniq, inv = np.unique(blocks, return_inverse=True)

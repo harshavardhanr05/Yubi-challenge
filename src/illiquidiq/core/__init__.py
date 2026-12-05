@@ -47,6 +47,7 @@ __all__ = [
     "remaining_cashflows",
     "risk_measures",
     "risk_vector",
+    "year_fraction",
     "yield_from_clean_price",
     "yield_vector",
 ]

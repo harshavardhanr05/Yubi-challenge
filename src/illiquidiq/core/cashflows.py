@@ -36,7 +36,17 @@ def build_cashflows(spec: BondSpec, cal: Calendar) -> tuple[CashFlow, ...]:
     if spec.is_zero:
         mat_unadj, mat_pay = sched[-1]
         return (
-            CashFlow(spec.issue_date, mat_unadj, mat_pay, 0.0, spec.face, spec.face, spec.issue_date, mat_unadj, 0.0),
+            CashFlow(
+                spec.issue_date,
+                mat_unadj,
+                mat_pay,
+                0.0,
+                spec.face,
+                spec.face,
+                spec.issue_date,
+                mat_unadj,
+                0.0,
+            ),
         )
     acc = [sched[0][0]] + [cal.adjust(u, spec.accrual_bdc) for u, _ in sched[1:]]
     ends_unadj = [u for u, _ in sched[1:]]
@@ -47,16 +57,20 @@ def build_cashflows(spec: BondSpec, cal: Calendar) -> tuple[CashFlow, ...]:
         start, end = acc[i], acc[i + 1]
         ref_start = regular_ref_start(spec, end) if i == 0 else start
         rate = _rate_for(spec, sched[i][0])
-        yf = year_fraction(start, end, spec.day_count, ref_start=ref_start, ref_end=end, freq=spec.coupon_freq)
+        yf = year_fraction(
+            start, end, spec.day_count, ref_start=ref_start, ref_end=end, freq=spec.coupon_freq
+        )
         coupon = rate * outstanding * yf
-        flows.append(CashFlow(start, end, sched[i + 1][1], coupon, principal[i], outstanding, ref_start, end, rate))
+        flows.append(
+            CashFlow(start, end, sched[i + 1][1], coupon, principal[i], outstanding, ref_start, end, rate)
+        )
         outstanding -= principal[i]
     return tuple(flows)
 
 
 def remaining_cashflows(cfs: Sequence[CashFlow], settle: date) -> tuple[CashFlow, ...]:
     """Flows whose accrual period ends strictly after settlement (a coupon on ``settle`` is excluded)."""
-    return tuple(cfs[bisect_right(cfs, settle, key=lambda cf: cf.accrual_end):])
+    return tuple(cfs[bisect_right(cfs, settle, key=lambda cf: cf.accrual_end) :])
 
 
 def is_ex_coupon(spec: BondSpec, cf: CashFlow, settle: date) -> bool:
@@ -67,7 +81,9 @@ def is_ex_coupon(spec: BondSpec, cf: CashFlow, settle: date) -> bool:
 
 
 def _yf(spec: BondSpec, cf: CashFlow, a: date, b: date) -> float:
-    return year_fraction(a, b, spec.day_count, ref_start=cf.ref_start, ref_end=cf.ref_end, freq=spec.coupon_freq)
+    return year_fraction(
+        a, b, spec.day_count, ref_start=cf.ref_start, ref_end=cf.ref_end, freq=spec.coupon_freq
+    )
 
 
 def current_period(cfs: Sequence[CashFlow], settle: date) -> CashFlow:
@@ -96,6 +112,8 @@ def remaining_fraction(spec: BondSpec, cf: CashFlow, settle: date) -> float:
     """``w``: share of a regular coupon period still to run (>1 inside a long first stub)."""
     ref_start = cf.ref_start or cf.accrual_start
     ref_end = cf.ref_end or cf.accrual_end
-    full = year_fraction(ref_start, ref_end, spec.day_count, ref_start=ref_start, ref_end=ref_end, freq=spec.coupon_freq)
+    full = year_fraction(
+        ref_start, ref_end, spec.day_count, ref_start=ref_start, ref_end=ref_end, freq=spec.coupon_freq
+    )
     start = max(settle, cf.accrual_start)
     return _yf(spec, cf, start, cf.accrual_end) / full

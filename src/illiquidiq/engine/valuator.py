@@ -42,12 +42,26 @@ def _validate_grid(market: MarketData, grid: pd.DataFrame, cfg: Config) -> tuple
     mat = b["maturity_date"].reindex(g["isin"]).to_numpy()
     iss = b["issue_date"].reindex(g["isin"]).to_numpy()
     g["settle_date"] = settle_dates(market, g["as_of"], int(cfg.runtime["settle_lag_days"]))
-    codes = np.where(~known, RejectCode.ORPHAN_REFERENCE.value,
-                     np.where(g["settle_date"].to_numpy() >= mat, RejectCode.MATURED.value,
-                              np.where(iss > g["as_of"].to_numpy(), RejectCode.NOT_YET_ISSUED.value, "")))
+    codes = np.where(
+        ~known,
+        RejectCode.ORPHAN_REFERENCE.value,
+        np.where(
+            g["settle_date"].to_numpy() >= mat,
+            RejectCode.MATURED.value,
+            np.where(iss > g["as_of"].to_numpy(), RejectCode.NOT_YET_ISSUED.value, ""),
+        ),
+    )
     bad = codes != ""
-    rej = pd.DataFrame({"table": "valuations", "row": g.index[bad], "key": g.loc[bad, "isin"].astype(str),
-                        "as_of": g.loc[bad, "as_of"], "code": codes[bad], "detail": "valuation-time check"})
+    rej = pd.DataFrame(
+        {
+            "table": "valuations",
+            "row": g.index[bad],
+            "key": g.loc[bad, "isin"].astype(str),
+            "as_of": g.loc[bad, "as_of"],
+            "code": codes[bad],
+            "detail": "valuation-time check",
+        }
+    )
     return g[~bad], rej
 
 
@@ -66,8 +80,13 @@ class Valuator:
         self.cfg = cfg
         self.quantiles: tuple[float, ...] = tuple(bundle.extra["quantiles"])
 
-    def _intervals(self, q: np.ndarray, groups: np.ndarray, alphas: dict[str, float] | None,
-                   rows: np.ndarray | None = None) -> dict[str, Any]:
+    def _intervals(
+        self,
+        q: np.ndarray,
+        groups: np.ndarray,
+        alphas: dict[str, float] | None,
+        rows: np.ndarray | None = None,
+    ) -> dict[str, Any]:
         point = q[:, self.quantiles.index(0.5)]
         lo, hi, capped, fallback = {}, {}, np.zeros(len(q), bool), np.zeros(len(q), bool)
         for name, alpha in LEVELS:
@@ -80,10 +99,25 @@ class Valuator:
         _nest(lo, hi, point)
         return {"point": point, "lo": lo, "hi": hi, "capped": capped, "fallback": fallback}
 
-    def value(self, market: MarketData, grid: pd.DataFrame, *, online_aci: bool = False,
-              truth_feed: TruthFeed | None = None) -> ValuationResult:
+    def value(
+        self,
+        market: MarketData,
+        grid: pd.DataFrame,
+        *,
+        online_aci: bool = False,
+        truth_feed: TruthFeed | None = None,
+    ) -> ValuationResult:
         cfg, ex = self.cfg, self.bundle.extra
         g, rejected = _validate_grid(market, grid, cfg)
+        if g.empty:
+            empty = pd.DataFrame(columns=["isin", "as_of"])
+            return ValuationResult(
+                empty,
+                rejected.reset_index(drop=True),
+                empty,
+                np.empty((0, len(self.quantiles))),
+                {n: (np.empty(0), np.empty(0)) for n, _ in LEVELS},
+            )
         f = build_features(market, g, cfg)
         anchor = fill_anchor(f, ex["priors"], ex["global_prior"])
         q = self.bundle.models["gbm"].predict(f[list(FEATURES)], offset=anchor)
@@ -95,19 +129,38 @@ class Valuator:
             iv, aci_path = self._online(q, groups, f["as_of"], iv, truth_feed)
         spreads = np.column_stack([iv["point"]] + [iv[s][n] for n, _ in LEVELS for s in ("hi", "lo")])
         px = price_rows(market, f["isin"].to_numpy(), f["as_of"], g["settle_date"], spreads)
-        flags = compute_flags(f, {**iv, "spread": iv["point"], "curve_stale": px["curve_stale"],
-                                  "curve_extrapolated": px["curve_extrapolated"]}, cfg, ex["train_ranges"])
+        flags = compute_flags(
+            f,
+            {
+                **iv,
+                "spread": iv["point"],
+                "curve_stale": px["curve_stale"],
+                "curve_extrapolated": px["curve_extrapolated"],
+            },
+            cfg,
+            ex["train_ranges"],
+        )
         w90 = iv["hi"]["90"] - iv["lo"]["90"]
         gr = grade(w90, f["rating_band"].to_numpy(), flags, ex["ref_widths"], **cfg.grading)
         out = self._assemble(f, g, iv, px, flags, gr)
         return ValuationResult(out, rejected.reset_index(drop=True), f, q, static, aci_path)
 
-    def _online(self, q: np.ndarray, groups: np.ndarray, as_of: pd.Series, iv: dict[str, Any],
-                truth_feed: TruthFeed | None) -> tuple[dict[str, Any], dict[str, list[float]]]:
+    def _online(
+        self,
+        q: np.ndarray,
+        groups: np.ndarray,
+        as_of: pd.Series,
+        iv: dict[str, Any],
+        truth_feed: TruthFeed | None,
+    ) -> tuple[dict[str, Any], dict[str, list[float]]]:
         """ACI in date order: day t uses alpha_t from outcomes of days < t (SRS 7.7)."""
         ac = self.cfg.conformal["aci"]
-        acis = {n: AdaptiveConformal(a, ac["gamma"], ac["alpha_min"], ac["alpha_max"],
-                                     bool(ac.get("per_observation", True))) for n, a in LEVELS}
+        acis = {
+            n: AdaptiveConformal(
+                a, ac["gamma"], ac["alpha_min"], ac["alpha_max"], bool(ac.get("per_observation", True))
+            )
+            for n, a in LEVELS
+        }
         out = {k: (dict(v) if isinstance(v, dict) else v.copy()) for k, v in iv.items()}
         dates = as_of.to_numpy()
         for d in np.unique(dates):
@@ -128,10 +181,24 @@ class Valuator:
                 a.update((y >= lo) & (y <= hi))
         return out, {n: a.history for n, a in acis.items()}
 
-    def _assemble(self, f: pd.DataFrame, g: pd.DataFrame, iv: dict[str, Any], px: dict[str, Any],
-                  flags: pd.Series, gr: np.ndarray) -> pd.DataFrame:
-        out = pd.DataFrame({"isin": f["isin"].to_numpy(), "as_of": f["as_of"].to_numpy(),
-                            "settle_date": g["settle_date"].to_numpy(), "spread_bps": iv["point"]}, index=f.index)
+    def _assemble(
+        self,
+        f: pd.DataFrame,
+        g: pd.DataFrame,
+        iv: dict[str, Any],
+        px: dict[str, Any],
+        flags: pd.Series,
+        gr: np.ndarray,
+    ) -> pd.DataFrame:
+        out = pd.DataFrame(
+            {
+                "isin": f["isin"].to_numpy(),
+                "as_of": f["as_of"].to_numpy(),
+                "settle_date": g["settle_date"].to_numpy(),
+                "spread_bps": iv["point"],
+            },
+            index=f.index,
+        )
         for name, _ in LEVELS:
             out[f"spread_lo_{name}"], out[f"spread_hi_{name}"] = iv["lo"][name], iv["hi"][name]
         out["curve_yield_pct"] = px["curve_yield"] * 100
@@ -146,7 +213,11 @@ class Valuator:
         out["days_since_last_trade"] = f["own_days_since"].fillna(-1.0).to_numpy()
         out["issuer_traded_recently"] = ~np.array(["NO_ISSUER_HISTORY" in x for x in flags], dtype=bool)
         out["grade"], out["flags"] = gr, flags.to_numpy()
-        out["model_version"], out["config_hash"], out["seed"] = self.bundle.version, self.cfg.hash, self.cfg.seed
+        out["model_version"], out["config_hash"], out["seed"] = (
+            self.bundle.version,
+            self.cfg.hash,
+            self.cfg.seed,
+        )
         check_output_invariants(out)
         return out
 
