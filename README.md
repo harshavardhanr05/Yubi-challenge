@@ -27,6 +27,18 @@ Other scenarios use the same container: `./run.sh run-all --config configs/stres
 
 `make run` generates a seeded synthetic market, validates it, trains, calibrates, values and backtests, then writes the results to `./out`.
 
+## Requirements checklist (Yubi brief)
+
+| Requirement | Where it is met |
+| --- | --- |
+| Repository schema: `README.md`, `SUBMISSION.md`, `Dockerfile`, `src/`, `tests/` | [Repository layout](#repository-layout) below |
+| 1. One-command run in under 3 minutes | `make run` (or `./run.sh`, `.\run.ps1`): measured in Docker, cold build about 70 s plus run about 56 s with `--network none` |
+| 2. Strict dependency pinning | `uv.lock` plus exact `==` pins in `pyproject.toml`; Docker base images pinned by digest; `uv sync --frozen` |
+| 3. Empirical proof via invariants | `make test-invariants` (18 invariants), property tests, QuantLib parity on 1,000 bonds, golden bonds, corruption fuzz test |
+| 4. Dynamic and adversarial generalisation | no-hardcoding test, `configs/oos.yaml` and `configs/stress.yaml`, frozen-model scenarios in every run (see the last section) |
+| 5. Codebase freeze after the cutoff | the submitted SHA is in `SUBMISSION.md`; no later commits |
+| `SUBMISSION.md`: 8-section template, at most 800 words | [SUBMISSION.md](SUBMISSION.md); word count checked by `make verify` |
+
 ## What appears in `out/`
 
 | File | Contents |
@@ -41,6 +53,23 @@ Other scenarios use the same container: `./run.sh run-all --config configs/stres
 | `data/` | The generated input tables (Parquet) and `meta.json` |
 
 `valuations.parquet` and `metrics.json` are byte-identical across runs with the same config and seed (INV-15).
+
+## Repository layout
+
+```
+yubi-challenge-p2/             # repository root (any name)
+├── README.md                  # execution flow, run commands, architecture diagram
+├── SUBMISSION.md              # 8-section write-up (at most 800 words)
+├── Dockerfile                 # production container, base images pinned by digest
+├── Makefile  run.sh  run.ps1  # run / ui / test / verify, with shell and PowerShell equivalents
+├── ui.sh  ui.ps1              # Valuation Studio launchers
+├── pyproject.toml  uv.lock    # exact pinned dependencies
+├── configs/                   # default, fast (make run), test, stress, oos
+├── src/illiquidiq/            # core data features models engine eval ui api utils, cli.py, pipeline.py
+├── tests/                     # unit property parity golden invariants integration
+├── benchmarks/  scripts/  docs/   # throughput benchmarks, verify.sh, architecture notes and AI audit log
+└── .github/workflows/ci.yml   # lint, tests, make verify on amd64 and arm64
+```
 
 ## Valuation Studio (GUI)
 
@@ -69,7 +98,10 @@ flowchart LR
   M --> Q[CQR + Mondrian + ACI<br/>models.conformal / aci]
   Q --> P[spread → yield → price<br/>engine.pricing_step]
   P --> FL[flags + grade<br/>engine.flags / grading]
-  FL --> E[backtest + report<br/>eval.*]
+  FL --> E[backtest + report<br/>eval.backtest / report]
+  Q --> S[frozen-model scenarios<br/>eval.scenarios]
+  S --> E
+  FL --> U[Valuation Studio GUI<br/>ui.service / server]
   CORE[(pricing core<br/>illiquidiq.core)] -.-> C
   CORE -.-> P
 ```
@@ -100,6 +132,7 @@ uv run illiquidiq train    --config configs/fast.yaml --data data/generated --ou
 uv run illiquidiq value    --config configs/fast.yaml --data data/generated --model models/ --as-of 2026-03-31 --out out/valuations_asof.parquet
 uv run illiquidiq evaluate --config configs/fast.yaml --data data/generated --model models/ --out out/
 uv run illiquidiq price    --isin INE000000011 --yield 8.1 --settle 2026-03-31 --data data/generated   # pricing-core demo
+uv run illiquidiq serve    --out out                                                                   # Valuation Studio GUI
 ```
 
 Every command supports `--help`. Exit codes: `2` empty or missing input (`NO_INPUT_ROWS`), `3` output not writable, `4` model bundle from another config or feature list.
