@@ -80,7 +80,7 @@ hand calculations, QuantLib parity and the golden set.
   (worst-group 90 % gap 0.073 vs 0.064), failing FR-16.
 - **Caught by:** the per-group Wilson table in the backtest report.
 - **Fix:** a group also needs `min_group_issuers` (10) distinct issuers, otherwise it
-  falls back to the parent band, then the pool. The gap fell to 0.036.
+  falls back to the parent band, then the pool. The gap fell to 0.036 on the Windows dev machine (0.044 in the Linux container; LightGBM differs slightly across platforms).
 
 ## 8. ACI updated once per day instead of once per outcome (design flaw)
 

@@ -38,20 +38,20 @@ Layers: `core` (pure bond math) ← `data` ← `features` ← `models` ← `engi
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
-`configs/fast.yaml`: 500 issuers, 1,675 bonds, 375 days, 72k trades, seed 20261206; 100 held-out issuers. i7-6820HQ, 8 threads, 32 GB, Python 3.11.
+`configs/fast.yaml`: 500 issuers, 1,675 bonds, 375 days, 72k trades, seed 20261206; 100 held-out issuers. Docker (WSL2), 8 threads, Python 3.11.
 
 | Fair-value MAE vs true spread (bps) | GBM+conformal | Last trade | Matrix |
 |---|---|---|---|
-| MAE (95 % issuer-bootstrap CI) | **24.1** [22.1, 26.2] | 32.9 | 47.5 |
+| MAE (95 % issuer-bootstrap CI) | **23.8** [21.8, 25.9] | 32.9 | 47.5 |
 
 | Coverage on held-out trades | 80 % | 90 % | 95 % |
 |---|---|---|---|
-| Exchangeable (n = 7,028) | 0.809 | 0.905 | 0.953 |
-| Test period incl. stress, ACI (n = 2,844) | 0.797 | 0.899 | 0.946 |
+| Exchangeable (n = 7,028) | 0.805 | 0.905 | 0.952 |
+| Test period incl. stress, ACI (n = 2,844) | 0.797 | 0.899 | 0.947 |
 
-- Stress (+150 bp shock): shock-week 90 % coverage static 0.33 → ACI 0.77; rolling coverage recovers in 9 vs 22 trading days.
-- Worst Mondrian-group gap 0.036 (pooled 0.064). Width–error Spearman 0.39; never-traded bonds get 40 % wider intervals.
-- Runtime: run 33 s (train 13.6 s). Pricing 1.3 M bonds/s vectorised (10–17× scalar), 1,000-bond batch p50 0.75 ms; engine ≈3,000 valuations/s.
+- Stress (+150 bp shock): shock-week 90 % coverage static 0.31 → ACI 0.75; rolling coverage recovers in 9 vs 22 trading days.
+- Worst Mondrian-group gap 0.044 (pooled 0.064). Width–error Spearman 0.38; never-traded bonds get 40 % wider intervals.
+- Runtime: run 28 s, peak 788 MB. Pricing 1.4 M bonds/s vectorised (11× scalar); engine 1,000-bond batch p50 0.41 s, p99 0.44 s.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
