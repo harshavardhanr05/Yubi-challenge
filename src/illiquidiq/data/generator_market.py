@@ -20,22 +20,14 @@ from illiquidiq.core import (
     price_vector,
     pricing_state,
 )
+from illiquidiq.data.generator_dynamics import (
+    credit_event_addon,
+    execution_spread,
+    market_factors,
+    trade_intensity,
+)
 from illiquidiq.data.market import bond_spec_from_row
 from illiquidiq.data.schema import RATINGS
-
-
-def _market_factor(g: dict[str, Any], n_days: int, rng: np.random.Generator) -> tuple[np.ndarray, int, int]:
-    """AR(1) market credit factor with a stress jump and raised volatility in a window."""
-    mk, st = g["spread"]["market"], g["stress"]
-    s0 = int(float(st["start_frac"]) * n_days)
-    s1 = min(n_days - 1, s0 + int(st["length_days"]) - 1)
-    m = np.zeros(n_days)
-    for t in range(1, n_days):
-        vol = float(mk["sigma_bps"]) * (float(st["vol_multiplier"]) if s0 <= t <= s1 else 1.0)
-        m[t] = float(mk["phi"]) * m[t - 1] + vol * rng.standard_normal()
-        if t == s0:
-            m[t] += float(st["jump_bps"])
-    return m, s0, s1
 
 
 def gen_spreads(
@@ -48,7 +40,9 @@ def gen_spreads(
 ) -> tuple[pd.DataFrame, tuple[date, date]]:
     sp = g["spread"]
     n_days = len(days)
-    m, s0, s1 = _market_factor(g, n_days, rng)
+    sec_names = sorted(g["sector_mix"])
+    fac = market_factors(g, n_days, sec_names, rng)
+    m, (s0, s1) = fac.market, fac.window
     n_iss = len(issuers)
     drift = sp["issuer_drift"]
     v = np.zeros((n_iss, n_days))
@@ -60,6 +54,9 @@ def gen_spreads(
     theta = float(sp["slope_bps_per_log_year"]["base"]) + float(sp["slope_bps_per_log_year"]["per_notch"]) * r
     beta = float(sp["market"]["beta_base"]) + float(sp["market"]["beta_per_notch"]) * r
     sector = issuers["sector"].map(lambda k: float(sp["sector_premium_bps"][k])).to_numpy()[iss_idx]
+    sec_row = pd.Index(sec_names).get_indexer(issuers["sector"])[iss_idx]
+    sec_fac = float(sp["sector_factor"]["loading"]) * np.stack([fac.sector[k] for k in sec_names])[sec_row]
+    credit = credit_event_addon(g, path[:, 0], path, rng)[iss_idx]
     senior = bonds["seniority"].map(lambda k: float(sp["seniority_bps"][k])).to_numpy()
     log_size = np.log(bonds["issue_size_cr"].to_numpy())
     illiq = float(sp["illiquidity_bps_per_log_size"]) * (log_size.mean() - log_size)
@@ -74,8 +71,11 @@ def gen_spreads(
         + theta * np.log1p(ttm)
         + issuers["u"].to_numpy()[iss_idx][:, None]
         + v[iss_idx]
-        + beta * m[None, :]
-        + (illiq + senior + e_b)[:, None]
+        + beta * (1.0 + float(sp["market"]["tenor_beta"]) * np.log1p(ttm)) * m[None, :]
+        + sec_fac
+        + credit
+        + illiq[:, None] * (1.0 + float(sp["illiquidity_stress_mult"]) * fac.stress[None, :])
+        + (senior + e_b)[:, None]
     )
     s = np.maximum(float(sp["scale"]) * s, float(sp["floor_bps"]))
     alive = (iss[:, None] <= day_ns[None, :]) & (day_ns[None, :] < mat[:, None])
@@ -89,6 +89,7 @@ def gen_spreads(
     )
     out.attrs["matrix"] = s
     out.attrs["alive"] = alive
+    out.attrs["stress"] = fac.stress
     return out, (days[s0], days[s1])
 
 
@@ -124,7 +125,8 @@ def gen_trades(
         * float(lq.get("multiplier", 1.0))
     )
     p = np.clip(p, 0.0, float(lq["max_p"]))
-    traded = alive & (rng.random(alive.shape) < p[:, None])
+    stress: np.ndarray = true_spreads.attrs["stress"]
+    traded = alive & (rng.random(alive.shape) < trade_intensity(g, p, stress, rng))
     b_ev, t_ev = np.nonzero(traded)
     extra = float(lq["extra_trade_p"])
     n_tr = 1 + (rng.random(len(b_ev)) < extra) + (rng.random(len(b_ev)) < extra / 2)
@@ -132,12 +134,16 @@ def gen_trades(
     ev_of_trade = np.repeat(np.arange(len(b_ev)), n_tr)
     n = len(b_tr)
     qty = np.exp(rng.normal(float(ts["log_mean"]), float(ts["log_sigma"]), n))
+    in_stress = stress[t_tr].astype(float)
     scale = float(nz["sigma0_bps"]) * (1.0 + float(nz["kappa"]) / np.sqrt(qty))
+    scale = scale * np.where(in_stress > 0, float(nz["stress_multiplier"]), 1.0)
     eta = rng.standard_t(int(nz["t_df"]), n) * scale
     out_mask = rng.random(n) < float(nz["outlier_share"])
     lo_o, hi_o = (float(x) for x in nz["outlier_bps"])
     eta += out_mask * rng.choice([-1.0, 1.0], n) * rng.uniform(lo_o, hi_o, n)
-    spread = s_mat[b_tr, t_tr] + eta
+    lag = rng.integers(1, int(g["microstructure"]["stale_max_lag_days"]) + 1, n)
+    stale_mid = s_mat[b_tr, np.maximum(t_tr - lag, 0)]
+    spread = execution_spread(g, s_mat[b_tr, t_tr], rating0[b_tr], qty, in_stress, stale_mid, rng) + eta
     specs = [bond_spec_from_row(r) for r in bonds.to_dict(orient="records")]
     cfs = [build_cashflows(sp, cal) for sp in specs]
     curves: dict[int, InterpolatedCurve] = {}

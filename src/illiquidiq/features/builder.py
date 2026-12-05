@@ -62,6 +62,8 @@ FEATURES: tuple[str, ...] = (
     "d_issuer",
     "d_comp",
     "d_index",
+    "sector_resid",
+    "sector_resid_change_5d",
 )
 CATEGORICAL: tuple[str, ...] = ("sector", "seniority")
 
@@ -80,7 +82,10 @@ def prepare_context(market: MarketData, cfg: Config) -> dict[str, Any]:
     lvl = index.rename(columns={"index_level": "idx_eod"})[["date", "bucket", "idx_eod"]]
     clean = clean.merge(lvl, on=["date", "bucket"], how="left")
     clean["resid"] = clean["spread_bps"] - clean["idx_eod"]
-    ctx = {"clean": clean, "index": index, "clean_stats": stats}
+    sector = bucket_spread_index(
+        clean, cfg, days, keys=list(cfg.features["sector_index_keys"]), value="resid", with_market=False
+    )
+    ctx = {"clean": clean, "index": index, "sector_index": sector, "clean_stats": stats}
     market.cache[key] = ctx
     return ctx
 
@@ -154,6 +159,18 @@ def build_features(market: MarketData, grid: pd.DataFrame, cfg: Config) -> pd.Da
     mkt = asof_strict(f[["as_of"]], mk, left_on="as_of", right_on="idx_date")
     f["mkt_level"], f["mkt_change_5d"] = mkt["index_level"], mkt["index_change_5d"]
     f["index_level"] = f["index_level"].fillna(f["mkt_level"])
+    f["sbucket"] = bucket_key(f, list(fc["sector_index_keys"]))
+    sec = ctx["sector_index"].rename(
+        columns={
+            "date": "sec_date",
+            "bucket": "sbucket",
+            "index_level": "sector_resid",
+            "index_change_5d": "sector_resid_change_5d",
+        }
+    )
+    sj = asof_strict(f[["sbucket", "as_of"]], sec, left_on="as_of", right_on="sec_date", by="sbucket")
+    f["sector_resid"] = sj["sector_resid"].fillna(0.0).to_numpy()  # no sector print yet -> no deviation
+    f["sector_resid_change_5d"] = sj["sector_resid_change_5d"].fillna(0.0).to_numpy()
     clean = ctx["clean"]
     own = own_history(clean, f, int(fc["trade_count_window_days"]))
     iss = issuer_history(clean, f, int(fc["trade_count_window_days"]))

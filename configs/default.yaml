@@ -22,12 +22,30 @@ generator:
     slope_bps_per_log_year: {base: 12.0, per_notch: 4.0}
     issuer_sigma_bps: 35.0
     issuer_drift: {phi: 0.98, sigma_bps: 2.0}
-    market: {phi: 0.995, sigma_bps: 1.5, beta_base: 0.6, beta_per_notch: 0.12}
+    market:                   # fat-tailed AR(1) credit factor with calm/turbulent regimes
+      phi: 0.995
+      sigma_bps: 1.5
+      beta_base: 0.6
+      beta_per_notch: 0.12
+      t_df: 5                 # Student-t innovations (<= 2 means Gaussian)
+      tenor_beta: 0.15        # long bonds load more on the market factor
+      regime: {p_enter: 0.01, p_exit: 0.08, vol_multiplier: 2.0}
+    sector_factor: {phi: 0.99, sigma_bps: 1.2, loading: 1.0}
+    illiquidity_stress_mult: 1.0   # the illiquidity premium doubles inside the stress window
     illiquidity_bps_per_log_size: 12.0
     seniority_bps: {SENIOR_SECURED: -10, SENIOR_UNSECURED: 0, SUBORDINATED: 45}
     bond_sigma_bps: 8.0
     floor_bps: -80.0
-  stress: {start_frac: 0.82, length_days: 10, jump_bps: 150.0, vol_multiplier: 2.0}
+  stress:
+    start_frac: 0.82
+    length_days: 10
+    jump_bps: 150.0
+    vol_multiplier: 2.0
+    sector_jump_bps: {REALTY: 90.0, NBFC: 70.0, MFI: 110.0, MANUFACTURING: 20.0, INFRA: 30.0,
+                      POWER: 0.0, BANK: -10.0, PSU: -40.0, OTHER: 20.0}   # uneven: flight to quality
+  credit_events: {rate_per_issuer_year: 0.06, trading_days_per_year: 252, hazard_per_notch: 0.2,
+                  jump_bps: [60.0, 450.0], half_life_days: 45}
+  downgrade_precursor: {lead_days: 25, bps_per_notch: 30.0}   # spreads lead ratings
   curve:
     ns_mean: [7.20, -0.90, 0.60]          # Nelson-Siegel betas in percent
     ns_phi: 0.995
@@ -49,9 +67,49 @@ generator:
     day_count_mix: {ACT365F: 0.50, ACTACT_ICMA: 0.20, ACTACT_ISDA: 0.10, "30_360": 0.15, "30E_360": 0.05}
   issue_size_cr: {log_mean: 5.5, log_sigma: 1.0}
   liquidity: {base_p: 0.07, size_elasticity: 0.6, per_notch: -0.04, dispersion: 0.8,
-              max_p: 0.6, extra_trade_p: 0.3, multiplier: 1.0}
+              max_p: 0.6, extra_trade_p: 0.3, multiplier: 1.0,
+              burst: {phi: 0.9, sigma: 0.5}, stress_multiplier: 0.5}   # bursty tape, drought in stress
   trade_size_cr: {log_mean: 1.5, log_sigma: 1.2}
-  noise: {sigma0_bps: 5.0, kappa: 6.0, t_df: 4, outlier_share: 0.003, outlier_bps: [200, 800]}
+  noise: {sigma0_bps: 5.0, kappa: 6.0, t_df: 4, outlier_share: 0.003, outlier_bps: [200, 800],
+          stress_multiplier: 1.6}
+  microstructure:             # prints at bid or offer; sellers dominate in stress; some prints are stale
+    half_spread_bps: {base: 3.0, per_notch: 0.8, size_exp: 0.1}
+    sell_prob: 0.5
+    stress_sell_bias: 0.25
+    stale_share: 0.05
+    stale_max_lag_days: 5
+
+# Frozen-model generalisation suite (eval/scenarios.py): the trained model and calibrators are applied,
+# unchanged, to freshly generated markets whose generator parameters are shifted.
+scenarios:
+  budget_frac: 0.55            # skip the remaining scenarios once this share of runtime.time_budget_s is spent
+  n_issuers: 60
+  n_days: 140
+  seed_offset: 1000
+  cut_frac: 0.35               # first 35% of each scenario window is the "frozen calibration" period
+  list:
+    - {name: new_draw, description: "same process, new random draw"}
+    - name: weaker_credit
+      description: "ratings one notch worse, spreads +30%, liquidity halved (EC-62)"
+      generator: {rating_shift_notches: 1, spread: {scale: 1.3}, liquidity: {multiplier: 0.5}}
+    - name: sector_shock
+      description: "realty, NBFC and MFI spreads gap wider; PSU unchanged"
+      generator:
+        stress: {sector_jump_bps: {REALTY: 300.0, NBFC: 250.0, MFI: 350.0, PSU: 0.0, BANK: 100.0}}
+    - name: double_stress
+      description: "market shock doubled, volatility tripled"
+      generator: {stress: {jump_bps: 300.0, vol_multiplier: 3.0}}
+    - name: liquidity_drought
+      description: "tape thins to 30%, prints twice as noisy"
+      generator:
+        liquidity: {multiplier: 0.3, stress_multiplier: 0.2}
+        noise: {sigma0_bps: 10.0}
+    - name: credit_event_wave
+      description: "idiosyncratic credit events 7x more frequent, bigger pre-downgrade widening"
+      generator: {credit_events: {rate_per_issuer_year: 0.4}, downgrade_precursor: {bps_per_notch: 60.0}}
+    - name: rate_shock
+      description: "G-sec level +250 bp (features leave the training range)"
+      generator: {curve: {ns_mean: [9.7, -0.9, 0.6]}}
 
 split:
   train: 0.6
@@ -66,6 +124,7 @@ features:
                   REALTY: CORP, MANUFACTURING: CORP, OTHER: CORP}
   tenor_bucket_edges: [0, 1, 3, 5, 10, 100]
   index_keys: [rating_band, tenor_bucket]
+  sector_index_keys: [sector_name]   # sector deviation from the rating x tenor bucket (sector shocks)
   index_window_days: 7         # calendar days of trades in the rolling bucket median
   comparables_window_days: 30
   comparables_min_count: 5

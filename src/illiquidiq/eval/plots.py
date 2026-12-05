@@ -48,6 +48,25 @@ def _save(fig: Any, path: Path) -> None:
     plt.close(fig)
 
 
+def scenario_coverage(rows: pd.DataFrame, path: Path) -> None:
+    """90% coverage of observed trades per out-of-distribution scenario: frozen calibration vs ACI."""
+    fig, ax = plt.subplots(figsize=(7.5, 0.5 * len(rows) + 1.6))
+    y = np.arange(len(rows))
+    ax.barh(y - 0.19, rows["frozen"], height=0.36, color=SERIES[1], label="frozen calibration")
+    ax.barh(y + 0.19, rows["aci"], height=0.36, color=SERIES[0], label="online ACI")
+    ax.axvline(0.9, color=INK, lw=1, ls="--")
+    ax.text(0.9, -0.85, " target 0.90", fontsize=8, color=INK2, va="bottom")
+    ax.set_yticks(y, rows["name"])
+    ax.invert_yaxis()
+    ax.set(
+        xlim=(0.5, 1.0),
+        xlabel="coverage of observed trades at the 90% level",
+        title="Frozen model on shifted markets",
+    )
+    ax.legend(loc="lower left")
+    _save(fig, path)
+
+
 def reliability(rel: dict[str, pd.DataFrame], path: Path) -> None:
     fig, ax = plt.subplots(figsize=(5, 4.2))
     ax.plot([0, 1], [0, 1], color=NEUTRAL, lw=1, ls="--", label="perfect calibration")

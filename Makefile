@@ -4,13 +4,19 @@ CONFIG     ?= configs/fast.yaml
 GIT_SHA    := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 UV         ?= uv
 
-.PHONY: run run-local test test-invariants lint bench verify clean
+.PHONY: run ui run-local test test-invariants lint bench verify clean
 
 ## Build the pinned image and run the full pipeline offline; outputs land in ./out
 run:
 	docker build --build-arg GIT_SHA=$(GIT_SHA) -t $(IMAGE) .
 	mkdir -p out
 	docker run --rm --network none --user "$$(id -u):$$(id -g)" -v "$(CURDIR)/out:/app/out" $(IMAGE)
+
+## Browser GUI (Valuation Studio) at http://127.0.0.1:8000; trains first if ./out has no usable run
+ui:
+	docker build --build-arg GIT_SHA=$(GIT_SHA) -t $(IMAGE) .
+	mkdir -p out
+	docker run --rm -it -p 127.0.0.1:8000:8000 --user "$$(id -u):$$(id -g)" -v "$(CURDIR)/out:/app/out" $(IMAGE) serve --config configs/fast.yaml --host 0.0.0.0
 
 ## Same pipeline without Docker (fast inner loop)
 run-local:

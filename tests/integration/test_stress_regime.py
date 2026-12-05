@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pandas as pd
+
 from tests.conftest import Pipeline
 
 
@@ -19,4 +21,7 @@ def test_shock_week_and_recovery(tiny_pipeline: Pipeline) -> None:
     after = t[t["period"].isin(["stress_rest", "post_shock"])]
     assert abs(cov(after, "aci") - 0.9) < 0.06
     rolling = tiny_pipeline.result.rolling
-    assert rolling["aci_cov"].iloc[-1] >= 0.9 - 0.05
+    window = int(tiny_pipeline.cfg.runtime["rolling_window_days"])
+    last = t[t["as_of"] > t["as_of"].max() - pd.Timedelta(days=window * 7 // 5)]  # trades in the last window
+    tol = 3 * (0.9 * 0.1 / max(len(last), 1)) ** 0.5  # 3-sigma binomial tolerance, as in FR-15
+    assert rolling["aci_cov"].iloc[-1] >= 0.9 - tol

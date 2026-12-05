@@ -26,7 +26,14 @@ def _rolling_median(
     return out
 
 
-def bucket_spread_index(clean: pd.DataFrame, cfg: Config, days: np.ndarray) -> pd.DataFrame:
+def bucket_spread_index(
+    clean: pd.DataFrame,
+    cfg: Config,
+    days: np.ndarray,
+    keys: list[str] | None = None,
+    value: str = "spread_bps",
+    with_market: bool = True,
+) -> pd.DataFrame:
     """Rolling median spread per bucket (and the whole market), forward-filled, with an age column.
 
     Row ``(d, bucket)`` summarises trades dated on or before ``d``; consumers join it
@@ -34,14 +41,16 @@ def bucket_spread_index(clean: pd.DataFrame, cfg: Config, days: np.ndarray) -> p
     """
     fc = cfg.features
     window = np.timedelta64(int(fc["index_window_days"]), "D")
-    keys = list(fc["index_keys"])
+    keys = list(fc["index_keys"]) if keys is None else keys
+    clean = clean[clean[value].notna()]  # a missing value never enters a rolling median
     bucket = bucket_key(clean, keys).to_numpy()
     days = np.sort(np.asarray(days, dtype="datetime64[ns]"))
     dates = clean["date"].to_numpy(dtype="datetime64[ns]")
-    spreads = clean["spread_bps"].to_numpy(dtype=float)
+    spreads = clean[value].to_numpy(dtype=float)
     frames = []
     groups = {b: np.nonzero(bucket == b)[0] for b in np.unique(bucket)}
-    groups[MARKET_BUCKET] = np.arange(len(clean))
+    if with_market:
+        groups[MARKET_BUCKET] = np.arange(len(clean))
     for b, idx in sorted(groups.items()):
         level = _rolling_median(dates[idx], spreads[idx], days, window)
         s = pd.Series(level, index=days)

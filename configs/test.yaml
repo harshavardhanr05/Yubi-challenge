@@ -4,10 +4,16 @@ generator:
   n_issuers: 80
   n_days: 120
   bonds_per_issuer: [2, 6]
-  liquidity: {base_p: 0.15}
+  liquidity: {base_p: 0.15, stress_multiplier: 1.0}   # no stress drought: keeps enough shock-week trades in a tiny market
 conformal:
   min_group_size: 30
 model:
   lgbm: {n_estimators: 120, min_child_samples: 20}
 runtime:
   bootstrap_n: 200
+scenarios:
+  n_issuers: 40
+  n_days: 90
+  list:
+    - {name: new_draw, description: "same process, new random draw"}
+    - {name: double_stress, description: "market shock doubled", generator: {stress: {jump_bps: 300.0, vol_multiplier: 3.0}}}

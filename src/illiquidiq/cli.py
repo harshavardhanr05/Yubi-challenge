@@ -134,6 +134,21 @@ def run_all_cmd(
 
 @app.command()
 @_guard
+def serve(
+    config: Path = CONFIG,
+    out: Path = typer.Option(Path("out"), "--out", help="Run directory (data/, models/, report.html)."),
+    host: str = typer.Option("127.0.0.1", "--host"),
+    port: int = typer.Option(8000, "--port"),
+) -> None:
+    """Valuation Studio: browser GUI for live valuation (runs the pipeline first if --out is empty)."""
+    from illiquidiq.ui.launch import build_studio
+    from illiquidiq.ui.server import serve as run_server
+
+    run_server(build_studio(load_config(config), _writable(out)), host, port)
+
+
+@app.command()
+@_guard
 def price(
     isin: str = typer.Option(..., "--isin"),
     yield_pct: float = typer.Option(..., "--yield"),

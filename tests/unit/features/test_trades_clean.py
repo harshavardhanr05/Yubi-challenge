@@ -16,6 +16,12 @@ def _busy_day(market: MarketData) -> tuple[str, pd.Timestamp, pd.DataFrame]:
     t = market.trades
     day = t["trade_date"].value_counts().idxmax()
     sub = t[t["trade_date"] == day]
+    first = sub.drop_duplicates(
+        "isin"
+    )  # keep every trade (the cleaner needs dense groups) but list one per bond first,
+    sub = pd.concat(
+        [first, sub.drop(first.index)]
+    )  # so that iloc[0], iloc[1], iloc[2] are three different bonds
     return str(sub["isin"].iloc[0]), pd.Timestamp(day), sub
 
 
@@ -56,8 +62,8 @@ def test_vwap_aggregation(tiny_market: MarketData, test_cfg: Config) -> None:
 def test_fat_finger_dropped(tiny_market: MarketData, test_cfg: Config) -> None:
     """EC-43: a +600 bp fat-finger trade is dropped; the bond-day row is unchanged."""
     _, day, sub = _busy_day(tiny_market)
-    base = sub.iloc[0]
     clean_before = clean_trades(tiny_market, test_cfg, trades=sub)
+    base = sub[sub["isin"].isin(clean_before["isin"])].iloc[0]  # a bond whose own trade survives cleaning
     normal = clean_before[clean_before["isin"] == base["isin"]]["spread_bps"].iloc[0]
     bad = _trade_at_spread(tiny_market, base, normal + 600, "FATFINGER", qty=2.0)
     after = clean_trades(

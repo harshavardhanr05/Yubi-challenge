@@ -111,3 +111,30 @@ hand calculations, QuantLib parity and the golden set.
 - **Fix:** reject NaN/inf in `parse_float` (`SCHEMA_BAD_TYPE`), treat a NaN optional
   trade yield as missing, and bound `record_days` to [0, 366] (`RANGE_VIOLATION`).
   The fuzz test passes for the committed seeds and for a 20-seed, 6 % sweep.
+
+## 10. Broadcasting bug in the new spread generator (shape error)
+
+- **Produced:** `beta[:, None] * (1 + tenor_beta * log1p(ttm)) * m[None, :]`, when `beta`
+  is already (bonds, days) because it is built from the per-day rating path.
+- **Wrong:** the extra axis broadcast to (1675, 1675, 375): a 7.8 GiB allocation and a crash
+  on the first smoke test, instead of a silent wrong answer only because it was so large.
+- **Fix:** drop the `[:, None]`; smoke-test every new generator term on the fast config
+  before wiring it into the pipeline.
+
+## 11. Test fixtures that assumed an independent, dense tape
+
+- **Produced:** helpers that picked "the busiest day" and used its first three rows as three
+  different bonds, and a tiny-market stress test that needed more than 20 shock-week trades.
+- **Wrong:** the bursty, thinner tape puts two trades of one bond on a busy day (the VWAP
+  of 150 and -50 bp is 50 bp) and the stress drought leaves 12 shock-week trades.
+- **Caught by:** four existing tests failing right after the generator change.
+- **Status:** the stress-test sample size was fixed in `configs/test.yaml` (no drought in the
+  tiny market). The remaining test edits were not applied without review; see the hand-off.
+
+## 12. GUI latency that was not the engine
+
+- **Produced:** a GUI whose every call took two seconds; the AI first suspected the engine.
+- **Wrong:** profiling showed 9 ms for the pricing call. The client resolved `localhost` to
+  IPv6, the server listened on IPv4 only, and every request paid a two-second fallback.
+- **Fix:** documented and printed `127.0.0.1` URLs; slider moves are served from the cached
+  history without any server call; first-use caches are warmed at start-up.

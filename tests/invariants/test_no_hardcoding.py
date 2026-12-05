@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "illiquidiq"
-GENERATOR_FILES = {"generator.py", "generator_market.py"}
+GENERATOR_FILES = {"generator.py", "generator_market.py", "generator_dynamics.py"}
 BANNED = re.compile(
     r"\.generator\b|level_bps|sector_premium_bps|seniority_bps|issuer_sigma|outlier_bps|jump_bps"
 )

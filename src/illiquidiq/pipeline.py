@@ -24,6 +24,7 @@ from illiquidiq.engine.valuator import Valuator
 from illiquidiq.eval.backtest import run_backtest
 from illiquidiq.eval.bench import bench_engine, bench_pricing
 from illiquidiq.eval.report import write_report
+from illiquidiq.eval.scenarios import run_scenarios
 from illiquidiq.eval.summary import build_metrics
 from illiquidiq.features.builder import prepare_context
 from illiquidiq.models.registry import ModelBundle, save_bundle
@@ -108,6 +109,8 @@ def stage_evaluate(
             "pricing": bench_pricing(market),
             "engine": bench_engine(Valuator(bundle, cfg), market, res.rows[["isin", "as_of"]]),
         }
+    with timings.timed("scenarios"):
+        metrics["scenarios"] = run_scenarios(cfg, bundle, timings, holidays(cfg), generate_market)
     with timings.timed("report"):
         env = environment(cfg)
         write_report(res, metrics, aux, {**timings.as_dict()}, env, out)
@@ -135,6 +138,17 @@ def run_all(cfg: Config, out: Path, data_dir: Path) -> dict[str, Any]:
     return {"metrics": metrics, "timings": t, "performance": perf}
 
 
+def _scenario_line(m: dict[str, Any]) -> list[str]:
+    ok = [r for r in m.get("scenarios", {}).get("results", []) if "skipped" not in r]
+    if not ok:
+        return []
+    lo = min(ok, key=lambda r: r["coverage_90"]["aci"])
+    return [
+        f" Frozen-model scenarios    {len(ok)} run | worst 90% coverage: ACI "
+        f"{lo['coverage_90']['aci']:.3f} / frozen {lo['coverage_90']['frozen']:.3f} ({lo['name']})"
+    ]
+
+
 def summary_table(result: dict[str, Any]) -> str:
     m, t = result["metrics"], result["timings"]
     p = m["point"]["y_true"]
@@ -152,6 +166,7 @@ def summary_table(result: dict[str, Any]) -> str:
         f"{m['interval']['worst_group_gap_90']['mondrian']:.3f}",
         f" Stress recovery (days)     static {rec.get('static', {}).get('days_to_recover')} | ACI "
         f"{rec.get('aci', {}).get('days_to_recover')}",
+        *_scenario_line(m),
         f" Pricing core               {result['performance']['pricing']['vector_bonds_per_s']:,.0f} bonds/s (vector)",
         f" Total runtime              {t['total_s']:.1f} s  (budget {t['budget_s']:.0f} s)",
         "=" * 64,

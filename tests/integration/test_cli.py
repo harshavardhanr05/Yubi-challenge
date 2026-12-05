@@ -56,10 +56,11 @@ def test_run_all_and_individual_commands(tmp_path: Path, market_dir: Path) -> No
         "width_vs_error",
         "mae_by_staleness",
         "example_bonds",
+        "scenario_coverage",
     ):
         assert (out / "plots" / f"{p}.png").exists(), p
     html = (out / "report.html").read_text(encoding="utf-8")
-    assert html.count("data:image/png;base64,") == 6
+    assert html.count("data:image/png;base64,") == 7
     xp = re.search(r'id="xp-data">(.*?)</script>', html, re.S)
     assert xp is not None  # offline bond explorer is embedded
     payload = json.loads(xp.group(1))

@@ -118,6 +118,7 @@ def clean_trades(market: MarketData, cfg: Config, trades: pd.DataFrame | None = 
     tr["rating_band"] = rating_band(tr["rating"], fc).to_numpy()
     sectors = market.issuers.set_index("issuer_id")["sector"]
     tr["sector_group"] = sector_group(sectors.reindex(tr["issuer_id"]).reset_index(drop=True), fc).to_numpy()
+    tr["sector_name"] = sectors.reindex(tr["issuer_id"]).to_numpy()
     tr["tenor_bucket"] = tenor_bucket(tr["tenor_rem"], fc)
     z = _robust_z(tr.reset_index(drop=True), c)
     ow = np.where(
@@ -145,6 +146,7 @@ def clean_trades(market: MarketData, cfg: Config, trades: pd.DataFrame | None = 
             rating_num=("rating_num", "first"),
             rating_band=("rating_band", "first"),
             sector_group=("sector_group", "first"),
+            sector_name=("sector_name", "first"),
             tenor_rem=("tenor_rem", "mean"),
             tenor_bucket=("tenor_bucket", "first"),
         )

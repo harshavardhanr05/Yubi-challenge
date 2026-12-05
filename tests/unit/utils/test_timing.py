@@ -35,7 +35,7 @@ def test_no_warning_under_budget() -> None:
 
 def test_config_extends_and_hash() -> None:
     fast = load_config(ROOT / "configs" / "fast.yaml")
-    assert fast.generator["n_issuers"] == 500 and fast.model["quantiles"][3] == 0.5
+    assert fast.generator["n_issuers"] == 800 and fast.model["quantiles"][3] == 0.5
     stress = load_config(ROOT / "configs" / "stress.yaml")
     assert stress.generator["stress"]["jump_bps"] == 2 * fast.generator["stress"]["jump_bps"]
     assert fast.hash != stress.hash and len(fast.hash) == 16

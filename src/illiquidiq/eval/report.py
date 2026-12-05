@@ -15,6 +15,7 @@ from illiquidiq.eval import plots
 from illiquidiq.eval.backtest import BacktestResult
 from illiquidiq.eval.explorer import build_payload, explorer_html
 from illiquidiq.eval.metrics import clean_json
+from illiquidiq.eval.scenarios import plot_scenarios, report_blocks
 
 Block = tuple[str, Any]
 
@@ -80,6 +81,7 @@ def make_plots(res: BacktestResult, metrics: dict[str, Any], aux: dict[str, Any]
     plots.example_bonds(
         res.rows[res.rows["period"] != "pre_cut"], picks[:6], stress, pdir / "example_bonds.png"
     )
+    plot_scenarios(metrics.get("scenarios"), pdir)
     return [
         "reliability",
         "coverage_by_group",
@@ -201,7 +203,8 @@ def _sections(m: dict[str, Any], timings: dict[str, Any], env: dict[str, Any]) -
         ("table", (["grade", "stride rows"], [[k, v] for k, v in m["grades_on_stride_rows"].items()])),
         ("table", (["check", "result"], [[k, json.dumps(v)] for k, v in m["acceptance"].items()])),
         ("pre", json.dumps(m["data"], indent=2)),
-        ("h2", "7. Stage timings"),
+        *report_blocks(m.get("scenarios")),
+        ("h2", "8. Stage timings"),
         ("table", (["stage", "seconds"], [[k, v] for k, v in timings.get("stages_s", {}).items()])),
     ]
     return out

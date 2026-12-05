@@ -17,7 +17,9 @@ make run
 | Linux / macOS without `make` | `./run.sh` |
 | Windows PowerShell + Docker Desktop | `.\run.ps1` |
 
-It builds the image (cold build about 1–2 min: dependencies come from `uv.lock`, base images are pinned by digest, amd64 and arm64), then runs the whole pipeline with `--network none` in about 35 s. When it finishes, it prints a summary table and writes everything to `./out`. **Open `out/report.html`.**
+**Prefer clicking to reading?** `make ui` (or `./ui.sh`, `.\ui.ps1`) starts the **Valuation Studio** at <http://127.0.0.1:8000>: value any bond on any date, value a *new bond that has never traded*, drag a spread shock and watch the price move, and see the evidence tables. See [Valuation Studio](#valuation-studio-gui).
+
+It builds the image (cold build about 1–2 min: dependencies come from `uv.lock`, base images are pinned by digest, amd64 and arm64), then runs the whole pipeline with `--network none` in about 70 s. When it finishes, it prints a summary table and writes everything to `./out`. **Open `out/report.html`.**
 
 Every push is checked by GitHub Actions (`.github/workflows/ci.yml`): lint and all tests, then `make verify` on linux/amd64 and linux/arm64. `make verify` is a clean clone, a timed cold `make run` (< 170 s), the SUBMISSION.md word count and a byte-identical rerun.
 
@@ -39,6 +41,22 @@ Other scenarios use the same container: `./run.sh run-all --config configs/stres
 | `data/` | The generated input tables (Parquet) and `meta.json` |
 
 `valuations.parquet` and `metrics.json` are byte-identical across runs with the same config and seed (INV-15).
+
+## Valuation Studio (GUI)
+
+```bash
+make ui          # Linux / macOS / WSL      (or ./ui.sh)
+.\ui.ps1         # Windows PowerShell + Docker Desktop
+# without Docker:  uv run illiquidiq serve --out out     then open http://127.0.0.1:8000
+```
+
+It reuses the trained run in `./out` (or trains first, about a minute) and needs no extra dependency: a standard-library web server plus one self-contained page, no internet. Three tabs:
+
+| Tab | What you can do |
+| --- | --- |
+| **Value a bond** | Pick any ISIN (searchable) and drag the date: spread, yield, clean price with 80/90/95 % intervals, grade, and a plain-English reason for every flag. The history chart shows the true value (synthetic) and observed trades. A spread-shock slider reprices the bond through the pricing core. |
+| **Value a new bond** | The actual illiquid-asset case: choose an issuer, describe a term sheet (tenor, coupon, frequency, day count, size, seniority) and get a fair spread, yield and price with calibrated intervals, next to the issuer's existing bonds. Nothing is stored. |
+| **Evidence** | MAE against both baselines, coverage per level, and the frozen-model scenario table. |
 
 ## Architecture
 
@@ -65,8 +83,9 @@ The pipeline predicts the **spread over the G-sec curve**, not the price. Only t
 | `illiquidiq.features` | Trade cleaning (yield recompute, robust z-score, VWAP), bucket indices, own/issuer history, comparables with kNN fallback, all joined strictly before `as_of` |
 | `illiquidiq.models` | Baselines (last trade, matrix pricing), quantile GBM on anchor residuals, CQR with issuer-aware Mondrian fallback, per-observation ACI, model registry |
 | `illiquidiq.engine` | Valuator: validate grid → features → quantiles → intervals → prices → risk → flags → grade, with invariants asserted on every output |
-| `illiquidiq.eval` | Backtest (exchangeable and time-ordered), metrics, stress slices, six plots, report |
+| `illiquidiq.eval` | Backtest (exchangeable and time-ordered), metrics, stress slices, frozen-model scenario suite, seven plots, report |
 | `illiquidiq.cli` / `pipeline` | Typer CLI and run orchestration with stage timings |
+| `illiquidiq.ui` | Valuation Studio GUI: service layer, stdlib HTTP server, single-page front end (`illiquidiq serve`) |
 | `illiquidiq.api` | Optional FastAPI `POST /value` (not part of `make run`) |
 
 More detail: [docs/architecture.md](docs/architecture.md).
@@ -90,7 +109,7 @@ REST (optional): `uv sync --group api`, then `ILLIQUIDIQ_DATA=out/data ILLIQUIDI
 ## Tests and benchmarks
 
 ```bash
-make test             # full suite with coverage (~170 tests, ~75 s)
+make test             # full suite with coverage (~210 tests, ~90 s)
 make test-invariants  # the 18 system invariants (INV-01..INV-18) for the panel
 make lint             # ruff + ruff format --check + mypy --strict on core/
 make bench            # pricing-core and engine throughput / latency
@@ -110,10 +129,20 @@ make verify           # clean clone -> timed `make run` (< 170 s) -> word count 
 
 | Config | Universe | Use |
 | --- | --- | --- |
-| `configs/fast.yaml` | 500 issuers, ~1,700 bonds, 375 days, ~72k trades | `make run` |
+| `configs/fast.yaml` | 800 issuers, ~2,700 bonds, 375 days, ~95k trades | `make run` |
 | `configs/default.yaml` | 1,200 issuers, ~4,200 bonds, 500 days | Full benchmark |
 | `configs/test.yaml` | 80 issuers, ~330 bonds, 120 days | Tests |
 | `configs/stress.yaml` | fast + double shock | Stress scenario |
 | `configs/oos.yaml` | new seed, ratings −1 notch, spreads +30 %, liquidity halved | Out-of-sample check |
 
 Every threshold (flags, grades, conformal levels, look-back windows, LightGBM parameters) lives in YAML. Generator parameters live under `generator:` and only `data/generator*.py` reads them; a test enforces this. To value real data, put `issuers`, `bonds`, `curves` and `trades` (Parquet or CSV) in a folder that follows the schema in SRS §5.1, then run `train`, `value` or `evaluate` with `--data <folder>`. Bad rows are rejected with a reason code and never stop the batch.
+
+## How realistic is the synthetic market, and does it generalise?
+
+The generator (`data/generator*.py`, parameters only in `configs/*.yaml`) is deliberately not a clean additive formula the model could memorise. The true spread has a fat-tailed market credit factor with calm/turbulent volatility regimes, sector factors with an **uneven** stress shock (realty, NBFC and MFI gap wider; PSU barely moves), a tenor-dependent market beta, an illiquidity premium that doubles in stress, decaying idiosyncratic credit events, and spreads that **widen before a downgrade** (spread leads rating). The trade tape is thin and bursty, dries up in stress, prints at bid or offer with sellers dominating in stress, and contains stale prints, fat-fingers and heavy-tailed noise.
+
+Generalisation is tested three ways, none of which retrains the model:
+
+1. **Frozen-model scenarios** (`eval/scenarios.py`, `scenarios:` in the config; part of every `make run`): the trained model and calibrators are applied unchanged to freshly generated markets (new draw, weaker credit, sector shock, double stress, liquidity drought, credit-event wave, +250 bp rate shock). The report shows error against both baselines and coverage with the frozen calibration versus online ACI. Scenarios are skipped, and the skip is recorded, once 60 % of the run-time budget is spent.
+2. **Out-of-sample configs** (`configs/oos.yaml`, `configs/stress.yaml`) and the shifted-generator test (EC-62).
+3. **Hostile input**: a seeded fuzz test overwrites 3 % of every table with garbage; bad rows are rejected with a reason code and the batch continues (NFR-05).
