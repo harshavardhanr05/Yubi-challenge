@@ -69,3 +69,28 @@ hand calculations, QuantLib parity and the golden set.
   `PRICE_YIELD_MISMATCH` warnings).
 - **Caught by:** the cleaning summary log line.
 - **Fix:** cast codes to `int64` before combining.
+
+## 7. Mondrian groups sized by rows, not by independent issuers (design flaw)
+
+- **Produced:** the SRS rule "fall back when a group has under 50 calibration points",
+  implemented literally as a row count.
+- **Wrong:** calibration scores are strongly correlated within an issuer (shared
+  hidden issuer effect), so a HY group with 300 rows from about 8 issuers had a noisy
+  conformal quantile. Mondrian then did *worse* than pooled calibration on HY_NR
+  (worst-group 90 % gap 0.073 vs 0.064), failing FR-16.
+- **Caught by:** the per-group Wilson table in the backtest report.
+- **Fix:** a group also needs `min_group_issuers` (10) distinct issuers, otherwise it
+  falls back to the parent band, then the pool. The gap fell to 0.036.
+
+## 8. ACI updated once per day instead of once per outcome (design flaw)
+
+- **Produced:** `alpha_t += gamma * (alpha - err_t)` applied once per trading day
+  with that day's error rate.
+- **Wrong:** Gibbs & Candès' guarantee and step size are per observation. With about
+  25 test trades a day, the daily update was about 25x too slow: ACI recovered no
+  faster than static CQR after the +150 bp shock (22 trading days each; shock-week
+  coverage 35 % vs 33 %).
+- **Caught by:** the gamma-sensitivity table, which showed almost no response to gamma.
+- **Fix:** apply the step once per outcome in the daily batch
+  (`alpha += gamma * n_t * (alpha - err_t)`), still using only days before t.
+  ACI recovery dropped to 9 trading days and shock-week coverage rose to 77 %.

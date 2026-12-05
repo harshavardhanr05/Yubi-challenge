@@ -85,21 +85,22 @@ features:
 model:
   quantiles: [0.025, 0.05, 0.10, 0.50, 0.90, 0.95, 0.975]
   lgbm:
-    n_estimators: 250
-    learning_rate: 0.05
+    n_estimators: 200
+    learning_rate: 0.06
     num_leaves: 31
     min_child_samples: 40
     colsample_bytree: 0.9
     reg_lambda: 1.0
-    max_bin: 255
+    max_bin: 63
 
 conformal:
   alphas: [0.20, 0.10, 0.05]
   mondrian: true
   mondrian_keys: [rating_band, liquidity_tier]
   min_group_size: 50
+  min_group_issuers: 10       # scores are correlated within an issuer: also require 10 distinct issuers
   max_width_bps: 1500.0
-  aci: {gamma: 0.005, alpha_min: 0.001, alpha_max: 0.5, gamma_grid: [0.001, 0.005, 0.02]}
+  aci: {gamma: 0.005, alpha_min: 0.001, alpha_max: 0.5, gamma_grid: [0.001, 0.005, 0.02], per_observation: true}
 
 flags:
   stale_own_days: 30
