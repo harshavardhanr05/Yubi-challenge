@@ -6,7 +6,7 @@
 
 **GitHub Repository Link:** https://github.com/harshavardhanr05/Yubi-challenge
 
-**Target Commit Hash:** <COMMIT_SHA>
+**Target Commit Hash:** 871eef6
 
 ## 1. Problem Definition
 
