@@ -21,7 +21,7 @@ Trade-offs: spread target (removes the known rate level); synthetic market with 
 
 ## 3. User Interface Design
 
-`make run` → `out/report.html` (six plots), `valuations.parquet`, `metrics.json`. Typer CLI (`generate/train/value/evaluate/run-all/price`); optional FastAPI `POST /value`.
+`make run` → `out/report.html`: offline interactive bond explorer (bands, flags, risk table), six plots; `valuations.parquet`, `metrics.json`. Typer CLI (`generate/train/value/evaluate/run-all/price`); optional `POST /value`.
 
 ## 4. System Architecture & Technical Approach
 

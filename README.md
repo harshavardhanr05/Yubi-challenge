@@ -29,7 +29,7 @@ Other scenarios use the same container: `./run.sh run-all --config configs/stres
 
 | File | Contents |
 | --- | --- |
-| `report.html` | Self-contained report (plots inlined): open it in any browser |
+| `report.html` | Self-contained report: an interactive, offline **bond explorer** at the top (pick a bond and date, spread or price view, 80/90/95 % bands, grade and flag explanations, sortable riskiest-valuations table), then metrics and plots. Open it in any browser |
 | `report.md` | The same report as Markdown, with `plots/*.png` |
 | `metrics.json` | Every metric of SRS 10.2: point, interval, distribution, shift, uncertainty quality, bootstrap CIs, acceptance checks |
 | `valuations.parquet` | One row per (bond, date) in the SRS 5.3 schema: spreads, intervals, yields, prices, risk, flags, grade, lineage |

@@ -13,6 +13,7 @@ import pandas as pd
 
 from illiquidiq.eval import plots
 from illiquidiq.eval.backtest import BacktestResult
+from illiquidiq.eval.explorer import build_payload, explorer_html
 from illiquidiq.eval.metrics import clean_json
 
 Block = tuple[str, Any]
@@ -224,9 +225,11 @@ def _md(blocks: list[Block]) -> str:
     return "\n".join(lines)
 
 
-def _html(blocks: list[Block], out: Path) -> str:
+def _html(blocks: list[Block], out: Path, explorer: tuple[str, str] = ("", "")) -> str:
     body: list[str] = []
-    for kind, val in blocks:
+    for n, (kind, val) in enumerate(blocks):
+        if n == 2:  # after the title and intro paragraph
+            body.append(explorer[1])
         if kind in ("h1", "h2", "h3"):
             body.append(f"<{kind}>{html.escape(val)}</{kind}>")
         elif kind == "p":
@@ -248,7 +251,7 @@ def _html(blocks: list[Block], out: Path) -> str:
         "color:#0b0b0b;background:#fcfcfb}table{border-collapse:collapse;margin:.5rem 0 1rem;font-size:13px}"
         "th,td{border-bottom:1px solid #e4e3df;padding:4px 10px;text-align:right}th:first-child,td:first-child"
         "{text-align:left}th{color:#52514e}img{max-width:100%}pre{background:#f0efec;padding:8px;"
-        "overflow:auto;font-size:12px}"
+        "overflow:auto;font-size:12px}" + explorer[0]
     )
     return (
         f"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport "
@@ -270,4 +273,4 @@ def write_report(
     make_plots(res, metrics, aux, out)
     blocks = _sections(clean_json(metrics), timings, env)
     (out / "report.md").write_text(_md(blocks), encoding="utf-8")
-    (out / "report.html").write_text(_html(blocks, out), encoding="utf-8")
+    (out / "report.html").write_text(_html(blocks, out, explorer_html(build_payload(res))), encoding="utf-8")

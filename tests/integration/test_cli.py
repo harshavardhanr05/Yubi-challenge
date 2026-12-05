@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -59,6 +60,12 @@ def test_run_all_and_individual_commands(tmp_path: Path, market_dir: Path) -> No
         assert (out / "plots" / f"{p}.png").exists(), p
     html = (out / "report.html").read_text(encoding="utf-8")
     assert html.count("data:image/png;base64,") == 6
+    xp = re.search(r'id="xp-data">(.*?)</script>', html, re.S)
+    assert xp is not None  # offline bond explorer is embedded
+    payload = json.loads(xp.group(1))
+    vals = pd.read_parquet(out / "valuations.parquet")
+    assert set(payload["bonds"]) == set(vals["isin"])
+    assert sum(len(b["d"]) for b in payload["bonds"].values()) == len(vals)
     timings = json.loads((out / "timings.json").read_text())
     assert {"stages_s", "performance", "environment"} <= set(timings)
     data = shutil.copytree(market_dir, tmp_path / "data")
