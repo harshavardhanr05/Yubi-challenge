@@ -1,7 +1,11 @@
 **Submission Header:** Problem 2 – Illiquid Asset Valuation & Uncertainty Calibration
+
 **Candidate Name:** Harshavardhan R
+
 **Institution & Roll Identifier:** VIT-Chennai | 23BDS1044
+
 **GitHub Repository Link:** https://github.com/harshavardhanr05/Yubi-challenge
+
 **Target Commit Hash:** <COMMIT_SHA>
 
 ## 1. Problem Definition
