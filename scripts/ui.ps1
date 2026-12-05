@@ -1,8 +1,8 @@
 # Valuation Studio (browser GUI) on Windows: build the pinned image, serve on http://127.0.0.1:8000
 $ErrorActionPreference = "Stop"
-Set-Location $PSScriptRoot
+Set-Location (Split-Path -Parent $PSScriptRoot)
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-    Write-Host "Docker is not installed or not on PATH. Install Docker Desktop, start it and re-run .\ui.ps1."
+    Write-Host "Docker is not installed or not on PATH. Install Docker Desktop, start it and re-run .\scripts\ui.ps1."
     Write-Host "Without Docker: 'uv run illiquidiq serve --out out'."
     exit 1
 }

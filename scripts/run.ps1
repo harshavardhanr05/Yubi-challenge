@@ -1,9 +1,9 @@
 # One-command run on Windows (PowerShell + Docker Desktop): build the pinned image, run offline.
 $ErrorActionPreference = "Stop"
-Set-Location $PSScriptRoot
+Set-Location (Split-Path -Parent $PSScriptRoot)
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Write-Host "Docker is not installed or not on PATH. Install Docker Desktop (https://www.docker.com/products/docker-desktop/),"
-    Write-Host "start it, open a new terminal and re-run .\run.ps1. Without Docker: 'uv run illiquidiq run-all --out out'."
+    Write-Host "start it, open a new terminal and re-run .\scripts\run.ps1. Without Docker: 'uv run illiquidiq run-all --out out'."
     exit 1
 }
 $sha = (git rev-parse --short HEAD 2>$null); if (-not $sha) { $sha = "unknown" }

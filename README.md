@@ -14,16 +14,16 @@ make run
 | Your machine | Command (pick one) |
 | --- | --- |
 | Linux / macOS / WSL with `make` | `make run` |
-| Linux / macOS without `make` | `./run.sh` |
-| Windows PowerShell + Docker Desktop | `.\run.ps1` |
+| Linux / macOS without `make` | `./scripts/run.sh` |
+| Windows PowerShell + Docker Desktop | `.\scripts\run.ps1` |
 
-**Prefer clicking to reading?** `make ui` (or `./ui.sh`, `.\ui.ps1`) starts the **Valuation Studio** at <http://127.0.0.1:8000>: value any bond on any date, value a *new bond that has never traded*, drag a spread shock and watch the price move, and see the evidence tables. See [Valuation Studio](#valuation-studio-gui).
+**Prefer clicking to reading?** `make ui` (or `./scripts/ui.sh`, `.\scripts\ui.ps1`) starts the **Valuation Studio** at <http://127.0.0.1:8000>: value any bond on any date, value a *new bond that has never traded*, drag a spread shock and watch the price move, and see the evidence tables. See [Valuation Studio](#valuation-studio-gui).
 
 It builds the image (cold build about 1–2 min: dependencies come from `uv.lock`, base images are pinned by digest, amd64 and arm64), then runs the whole pipeline with `--network none` in about 70 s. When it finishes, it prints a summary table and writes everything to `./out`. **Open `out/report.html`.**
 
 Every push is checked by GitHub Actions (`.github/workflows/ci.yml`): lint and all tests, then `make verify` on linux/amd64 and linux/arm64. `make verify` is a clean clone, a timed cold `make run` (< 170 s), the SUBMISSION.md word count and a byte-identical rerun.
 
-Other scenarios use the same container: `./run.sh run-all --config configs/stress.yaml --out /app/out` (double shock) or `configs/oos.yaml` (shifted market). To run without Docker, use `make run-local`, which needs [uv](https://docs.astral.sh/uv/).
+Other scenarios use the same container: `./scripts/run.sh run-all --config configs/stress.yaml --out /app/out` (double shock) or `configs/oos.yaml` (shifted market). To run without Docker, use `make run-local`, which needs [uv](https://docs.astral.sh/uv/).
 
 `make run` generates a seeded synthetic market, validates it, trains, calibrates, values and backtests, then writes the results to `./out`.
 
@@ -32,7 +32,7 @@ Other scenarios use the same container: `./run.sh run-all --config configs/stres
 | Requirement | Where it is met |
 | --- | --- |
 | Repository schema: `README.md`, `SUBMISSION.md`, `Dockerfile`, `src/`, `tests/` | [Repository layout](#repository-layout) below |
-| 1. One-command run in under 3 minutes | `make run` (or `./run.sh`, `.\run.ps1`): measured in Docker, cold build about 70 s plus run about 56 s with `--network none` |
+| 1. One-command run in under 3 minutes | `make run` (or `./scripts/run.sh`, `.\scripts\run.ps1`): measured in Docker, cold build about 70 s plus run about 56 s with `--network none` |
 | 2. Strict dependency pinning | `uv.lock` plus exact `==` pins in `pyproject.toml`; Docker base images pinned by digest; `uv sync --frozen` |
 | 3. Empirical proof via invariants | `make test-invariants` (18 invariants), property tests, QuantLib parity on 1,000 bonds, golden bonds, corruption fuzz test |
 | 4. Dynamic and adversarial generalisation | no-hardcoding test, `configs/oos.yaml` and `configs/stress.yaml`, frozen-model scenarios in every run (see the last section) |
@@ -61,21 +61,21 @@ yubi-challenge-p2/             # repository root (any name)
 ├── README.md                  # execution flow, run commands, architecture diagram
 ├── SUBMISSION.md              # 8-section write-up (at most 800 words)
 ├── Dockerfile                 # production container, base images pinned by digest
-├── Makefile  run.sh  run.ps1  # run / ui / test / verify, with shell and PowerShell equivalents
-├── ui.sh  ui.ps1              # Valuation Studio launchers
+├── Makefile                   # run / ui / test / lint / bench / verify
 ├── pyproject.toml  uv.lock    # exact pinned dependencies
 ├── configs/                   # default, fast (make run), test, stress, oos
 ├── src/illiquidiq/            # core data features models engine eval ui api utils, cli.py, pipeline.py
 ├── tests/                     # unit property parity golden invariants integration
-├── benchmarks/  scripts/  docs/   # throughput benchmarks, verify.sh, architecture notes and AI audit log
+├── benchmarks/  docs/         # throughput benchmarks; architecture notes and AI audit log
+├── scripts/                   # run/ui launchers (sh, PowerShell) for machines without make, verify.sh
 └── .github/workflows/ci.yml   # lint, tests, make verify on amd64 and arm64
 ```
 
 ## Valuation Studio (GUI)
 
 ```bash
-make ui          # Linux / macOS / WSL      (or ./ui.sh)
-.\ui.ps1         # Windows PowerShell + Docker Desktop
+make ui          # Linux / macOS / WSL      (or ./scripts/ui.sh)
+.\scripts\ui.ps1  # Windows PowerShell + Docker Desktop
 # without Docker:  uv run illiquidiq serve --out out     then open http://127.0.0.1:8000
 ```
 

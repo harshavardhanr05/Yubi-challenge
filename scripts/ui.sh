@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Valuation Studio (browser GUI) without `make`: build the pinned image, serve on http://127.0.0.1:8000
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 if ! command -v docker >/dev/null 2>&1; then
   echo "Docker is not installed or not on PATH. Without Docker: uv run illiquidiq serve --out out" >&2
   exit 1
