@@ -1,0 +1,42 @@
+# Proves the graded path on every push: tests + lint, then a cold `make verify`
+# (clean clone -> timed docker build+run with --network none -> word count ->
+# determinism) on both linux/amd64 and linux/arm64 (Apple Silicon graders).
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.13"
+      - run: uv sync --frozen --all-groups
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check . && uv run mypy --strict src/illiquidiq/core
+      - name: Tests
+        run: uv run pytest -q --cov=illiquidiq --cov-report=term
+
+  docker:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: make verify (cold build + run < 170 s, word count, determinism)
+        run: make verify
+      - name: make run (outputs kept as an artifact)
+        run: make run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out-${{ matrix.runner }}
+          path: |
+            out/report.html
+            out/metrics.json
+            out/timings.json

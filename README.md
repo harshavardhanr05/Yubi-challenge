@@ -2,11 +2,28 @@
 
 IlliquidIQ values bonds that rarely or never trade. For every bond and date it returns a credit spread, yield and price, plus 80/90/95 % prediction intervals whose coverage is measured, along with low-confidence flags and an A–D grade. It was built for Yubi Problem 2 (Illiquid Asset Valuation & Uncertainty Calibration).
 
+## Quick start (graders)
+
+The only prerequisite is Docker. Nothing else is installed on the host, and nothing is downloaded at run time.
+
 ```bash
-make run          # builds the pinned Docker image and runs the whole pipeline offline (~35 s run, 3-min budget)
+git clone <this repo> && cd <repo>
+make run
 ```
 
-`make run` = `docker build` + `docker run --network none`. It generates a seeded synthetic market, validates it, trains, calibrates, values and backtests, then writes everything to `./out`. To run without Docker, use `make run-local`, which needs [uv](https://docs.astral.sh/uv/).
+| Your machine | Command (pick one) |
+| --- | --- |
+| Linux / macOS / WSL with `make` | `make run` |
+| Linux / macOS without `make` | `./run.sh` |
+| Windows PowerShell + Docker Desktop | `.\run.ps1` |
+
+It builds the image (cold build about 1–2 min: dependencies come from `uv.lock`, base images are pinned by digest, amd64 and arm64), then runs the whole pipeline with `--network none` in about 35 s. When it finishes, it prints a summary table and writes everything to `./out`. **Open `out/report.html`.**
+
+Every push is checked by GitHub Actions (`.github/workflows/ci.yml`): lint and all tests, then `make verify` on linux/amd64 and linux/arm64. `make verify` is a clean clone, a timed cold `make run` (< 170 s), the SUBMISSION.md word count and a byte-identical rerun.
+
+Other scenarios use the same container: `./run.sh run-all --config configs/stress.yaml --out /app/out` (double shock) or `configs/oos.yaml` (shifted market). To run without Docker, use `make run-local`, which needs [uv](https://docs.astral.sh/uv/).
+
+`make run` generates a seeded synthetic market, validates it, trains, calibrates, values and backtests, then writes the results to `./out`.
 
 ## What appears in `out/`
 
