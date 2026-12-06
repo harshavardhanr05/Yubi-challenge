@@ -1,3 +1,5 @@
+**YUBI CHALLENGE 2: Illiquid Asset Valuation & Uncertainty Calibration**
+
 # IlliquidIQ: illiquid bond valuation with calibrated uncertainty
 
 IlliquidIQ values bonds that rarely or never trade. For every bond and date it returns a credit spread, yield and price, plus 80/90/95 % prediction intervals whose coverage is measured, along with low-confidence flags and an A–D grade. It was built for Yubi Problem 2 (Illiquid Asset Valuation & Uncertainty Calibration).
