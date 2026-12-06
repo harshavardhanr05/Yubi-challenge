@@ -89,6 +89,22 @@ It reuses the trained run in `./out` (or trains first, about a minute) and needs
 | **Value a new bond** | The actual illiquid-asset case: choose an issuer, describe a term sheet (tenor, coupon, frequency, day count, size, seniority) and get a fair spread, yield and price with calibrated intervals, next to the issuer's existing bonds. Nothing is stored. |
 | **Evidence** | MAE against both baselines, coverage per level, and the frozen-model scenario table. |
 
+## What was built: screenshots
+
+Captured from a real run (`configs/fast.yaml`: 2,725 bonds, 800 issuers).
+
+**Value a new bond** is a bond that has never traded, priced from its term sheet alone: fair spread 363 bp, price 94.18, calibrated 80/90/95 % intervals, grade C, flag `NO_OWN_HISTORY` with its reason, and the issuer's existing bonds for comparison.
+
+![Valuation Studio, Value a new bond tab](docs/images/studio-new-bond.png)
+
+**Value a bond** shows the point estimate, the nested intervals, the true value (synthetic) and the stress window. The spread-shock slider (+100 bp here) reprices the bond through the pricing core.
+
+![Valuation Studio, Value a bond tab](docs/images/studio-value-bond.png)
+
+**`out/report.html`** is the offline backtest report. Its bond explorer shows observed trades against the intervals, with a grade and the reason for each flag.
+
+![Backtest report, bond explorer](docs/images/report-explorer.png)
+
 ## Architecture
 
 ```mermaid
