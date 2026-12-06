@@ -140,6 +140,43 @@ The pipeline predicts the **spread over the G-sec curve**, not the price. Only t
 
 More detail: [docs/architecture.md](docs/architecture.md).
 
+## Key equations
+
+Notation: bond cash flows $CF_k$ at period $k$, coupon frequency $f$, yield $y$, first-period fraction $w$, G-sec curve yield $c(T)$ at time to maturity $T$.
+
+**Pricing** (street convention, `core/pricing`; dirty = clean + accrued):
+
+$$P_{\text{dirty}}(y)=\sum_k \frac{CF_k}{(1+y/f)^{k+w}},\qquad P_{\text{clean}}=P_{\text{dirty}}-\text{Accrued}$$
+
+**Spread target.** The model predicts $s=y-c(T)$ in bp. A predicted spread becomes a price through $y=c(T)+s/10^4$, then $P(y)$.
+Price is decreasing in yield, so swapping the spread bounds gives the price bounds and coverage carries over exactly:
+$P_{lo}=P(c+s_{hi}/10^4)$ and $P_{hi}=P(c+s_{lo}/10^4)$.
+
+**Risk** (`core/risk`, exact derivatives of the pricing function; $t_k=e_k/f$):
+
+$$D_{\text{mac}}=\frac{\sum_k t_k\,PV_k}{P},\quad D_{\text{mod}}=\frac{D_{\text{mac}}}{1+y/f},\quad C=\frac{\sum_k PV_k\,t_k\,(t_k+1/f)}{P\,(1+y/f)^2},\quad DV01=D_{\text{mod}}\,P\,10^{-4}$$
+
+**Quantile model.** Seven LightGBM models minimise the pinball loss at $\tau\in\{0.025,0.05,0.10,0.50,0.90,0.95,0.975\}$, with $\rho_\tau(u)=u\,(\tau-\mathbf 1[u<0])$. They predict the correction $s-\text{anchor}$, where the anchor is an index-adjusted last trade, issuer or comparable level. Trade weights are $(1+\ln(1+\text{volume}))$ times an outlier down-weight.
+
+**Conformalised quantile regression** (`models/conformal`). With calibration scores $E_i=\max\{\hat q_{lo}(x_i)-y_i,\;y_i-\hat q_{hi}(x_i)\}$ and $Q_\alpha$ the $\lceil (n+1)(1-\alpha)\rceil$-th smallest $E_i$:
+
+$$\big[\hat q_{lo}(x)-Q_\alpha,\;\hat q_{hi}(x)+Q_\alpha\big],\qquad \Pr\{y\in\text{interval}\}\ge 1-\alpha$$
+
+This holds in finite samples for exchangeable data, with no distributional assumption. If the rank exceeds $n$, $Q_\alpha=\infty$ and the interval is capped and flagged.
+
+**Mondrian groups.** $Q_\alpha$ is computed separately for each rating band × liquidity tier. A group is used only with at least 50 scores and 10 issuers, otherwise it falls back to its parent group.
+
+**Adaptive conformal inference** (`models/aci`, online, once per observed outcome, $\gamma=0.005$):
+
+$$\alpha_{t+1}=\alpha_t+\gamma\,n_t\,(\alpha-\text{err}_t),\qquad \text{err}_t=\mathbf 1[y_t\notin \text{interval}_t]$$
+
+After a miss $\alpha_t$ falls, so intervals widen. After hits it rises, so they narrow, and the long-run miss rate converges to $\alpha$.
+
+**Evaluation.**
+- Fair-value error: $\text{MAE}=\frac1N\sum_i|\hat s_i-s^{\text{true}}_i|$, with an issuer-level bootstrap CI.
+- Coverage: $\widehat{\text{cov}}=\frac1N\sum_i \mathbf 1[y_i\in I_i]$, tested against $1-\alpha$ with a 3σ binomial tolerance, $3\sqrt{\alpha(1-\alpha)/N}$.
+- Width quality: Spearman correlation of interval width with $|\text{error}|$.
+
 ## CLI
 
 ```bash
