@@ -1,4 +1,4 @@
-**YUBI CHALLENGE 2: Illiquid Asset Valuation & Uncertainty Calibration**
+# **YUBI CHALLENGE 2: Illiquid Asset Valuation & Uncertainty Calibration**
 
 # IlliquidIQ: illiquid bond valuation with calibrated uncertainty
 
